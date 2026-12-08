@@ -17,7 +17,7 @@
 | 测试 | **25/25 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
 | 派生变体 | 7 个 | `fixtures/generated/` |
-| CI | 2 次成功运行 | GitHub Actions |
+| CI | 多次成功（最近 run 47996389311） | GitHub Actions |
 
 ## 2. 声明 → 代码 → 测试 → 命令
 
@@ -34,7 +34,7 @@
 | Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
 | 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode） | 4 个现代样本与 Python 参考逐字节一致 |
-| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 47994649564、run 47994821830 |
+| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 47994649564、run 47996389311 |
 
 ## 3. 关键命令输出
 
@@ -69,6 +69,7 @@ exit=1
 - run 47994649564（`ab49b23`）：`Sync Mooncakes registry` / `Check` / `Format` / `Test` / `Diff hygiene` 全部 success。
 - run 47994821830（`50c7c7d`）：全部 success。
 - run 47995684828（`45a44a0`）：W3 材料提交，全部 success。
+- run 47996389311（`f764ece`）：W4 事实卡片/冻结清单提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
