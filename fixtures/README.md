@@ -31,6 +31,14 @@
 | `generated/minimal-reordered.xmind` | DEFLATE level 9 + 反转 JSON 键序 | 证明对象键序不影响指纹 | `0564d11842347a624484531708b6b5e416734b08a8e950d32501e4fb8171d9b6` |
 | `generated/minimal-changed.xmind` | DEFLATE level 9 + 改标题 | 证明内容变化会改变指纹 | `c411266f5988f0c0495ccc7fb7b0176811f706cada9d31bc5fd512899f559a7b` |
 
+## 无效样本（`invalid/`）
+
+| 文件 | 构造方式 | 用途 | SHA-256 |
+|---|---|---|---|
+| `invalid/traversal.xmind` | 含 `content.json` + `../evil.txt` | 验证 ZIP 路径逃逸拒绝策略 | `556fc5c431af6ee16c29276f15d8bb46bee5f8da9d2f28c8fe73cc520294ca2d` |
+
+> 该样本是手工构造的恶意输入，不含真实用户数据；仅用于安全回归测试。
+
 ## 重新生成派生变体
 
 ```bash

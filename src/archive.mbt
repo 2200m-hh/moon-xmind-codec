@@ -60,6 +60,7 @@ fn read_member_text(archive : @zip.Archive, name : String) -> String raise {
 /// A modern package may also contain a placeholder `content.xml`, so JSON wins.
 pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
   let archive = @zip.Archive::of_bytes(bytes)
+  assert_safe_archive(archive)
   let format = if has_member(archive, "content.json") {
     Json
   } else if has_member(archive, "content.xml") {
@@ -89,6 +90,30 @@ pub fn fingerprint(info : PackageInfo) -> String raise {
 }
 
 ///|
+/// Parse the logical document. Legacy content.xml parsing is not implemented
+/// in W1, so callers get an explicit error instead of a silent empty tree.
+pub fn load_document(bytes : Bytes) -> Result[Document, String] {
+  let info = load_bytes(bytes) catch { error => return Err(error.to_string()) }
+  match info.format {
+    Json => parse_document(info.content)
+    Xml => Err("legacy content.xml document parsing is not implemented")
+  }
+}
+
+///|
+/// Run structural checks: ZIP safety, format detection, JSON parse, topic tree.
+pub fn check_bytes(bytes : Bytes) -> Result[String, String] {
+  match load_document(bytes) {
+    Ok(document) => {
+      let sheets = document.sheets().length()
+      let topics = document.topic_count()
+      Ok("check: PASS sheets=\{sheets} topics=\{topics}")
+    }
+    Err(message) => Err("check: FAIL " + message)
+  }
+}
+
+///|
 /// Compact summary for the CLI.
 pub fn summary(path : String, info : PackageInfo) -> String raise {
   let digest = match info.format {
@@ -97,5 +122,14 @@ pub fn summary(path : String, info : PackageInfo) -> String raise {
   }
   let format = info.format.name()
   let count = info.member_count
-  "path=\{path} format=\{format} members=\{count} digest=\{digest}"
+  let structure = match info.format {
+    Json =>
+      match parse_document(info.content) {
+        Ok(document) =>
+          "sheets=\{document.sheets().length()} topics=\{document.topic_count()} depth=\{document.max_depth()}"
+        Err(message) => "document-error=\{message}"
+      }
+    Xml => "sheets=n/a topics=n/a depth=n/a"
+  }
+  "path=\{path} format=\{format} members=\{count} \{structure} digest=\{digest}"
 }
