@@ -1,5 +1,7 @@
 # moon-xmind-codec
 
+[![ci](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml/badge.svg)](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml)
+
 MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段）。
 
 > 状态：W2。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验，对现代版生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。旧版指纹、完整样式/主题保留与更完整的兼容矩阵仍在开发中。当前代码不是可发布版本。
@@ -86,4 +88,4 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 3. ✅ `inspect` / `fingerprint` / `check` CLI 子命令与退出码。
 4. ✅ 旧版 `content.xml` 结构化解析（基础版）。
 5. ✅ 关系/边界/概要与 Markdown 往返丢失报告。
-6. 真实样本兼容矩阵、CI 实际运行、证据索引。
+6. 真实样本兼容矩阵、✅ CI 实际运行、证据索引。
