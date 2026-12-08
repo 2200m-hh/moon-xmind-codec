@@ -12,6 +12,7 @@
 | [`FACTS.md`](FACTS.md) | 给申报人的事实卡片：可写/不可写/待确认 |
 | [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | W4 冻结检查清单 |
 | [`REGISTRATION.md`](REGISTRATION.md) | 十二月赛报名表字段清单与敏感信息边界 |
+| [`STATEMENT-WORKSHEET.md`](STATEMENT-WORKSHEET.md) | 申报书填空稿：事实已填、正文留空 |
 
 ## 快速核对
 
