@@ -19,14 +19,34 @@
 
 > 需求来源说明：这些需求来自对真实 `.xmind` 包结构（现代 JSON / 旧版 XML）和开发者工作流（CI/归档/迁移）的观察，不是市场调研或虚构用户数据。
 
-## 2. 软件形态
+## 2. 「MoonBit 为主」是语言要求，不是平台要求
+
+官方验收原文是：
+
+> **「MoonBit 为主：以 MoonBit 作为项目主要实现语言。」**
+
+它要求的是**项目主体代码用 MoonBit 写**，不是要求必须在 MoonBit365 云平台/IDE 里开发。验收看的是公开 GitHub 仓库里的 MoonBit 代码、README、测试和可复现示例。
+
+MoonBit365 的定位是**赛事 Token / AI API 额度**：
+
+- 初审通过后第二天发放价值 300 元的 MoonBit365 Token；
+- 用报名表填写的 GitHub 账号注册 MoonBit365 领取；
+- 在 AI 工具的 `Settings → Engine → API endpoint` 选择 `MoonBit 365` 使用赛事额度。
+
+所以：
+
+- 可以本地安装 MoonBit 工具链、在 GitHub 仓库开发；当前项目就是这样做的。
+- MoonBit365 是**可选的 AI 额度/工具入口**，不是代码托管或验收平台。
+- 不注册 MoonBit365 不影响「MoonBit 为主」的判定；但会影响 300 元 Token 的领取（如果符合领取条件）。
+
+## 3. 软件形态
 
 - **库**：`src/` 下的 MoonBit 包，供其他 MoonBit 程序调用。
 - **CLI**：`src/cmd`，四个命令：`inspect` / `fingerprint` / `check` / `markdown`。
 - **可运行示例**：`fixtures/` 离线样本 + `scripts/demo.sh`。
 - **可维护性**：25 个测试、CI、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`。
 
-## 3. 和官方验收标准的对应
+## 4. 和官方验收标准的对应
 
 | 官方要求 | 本项目证据 |
 |---|---|
@@ -37,12 +57,12 @@
 | 开源合规 | MIT；第三方依赖/样本来源许可证见 `README.md` 与 `fixtures/README.md` |
 | AI 可解释 | `docs/AI-USAGE.md`：AI 参与范围、本人负责范围、AI 失误与修正 |
 
-## 4. 不做什么
+## 5. 不做什么
 
 - 不做脑图渲染器/桌面 GUI；官方方向允许工具库与 CLI，不需要扩成应用。
 - 不宣称「全版本兼容」；只覆盖兼容矩阵里的样本。
 - 不把 Markdown 往返说成无损；`# LOSS:` 明确列出丢失项。
 
-## 5. 结论
+## 6. 结论
 
 这是一个**边界清晰的开发者工具**：需求（内容漂移检测/跨版本读取/CI 安全）→ 可运行 CLI + 库 → 测试/CI/证据。它符合官方「工具库/开发者工具」方向，而不是靠提示词生成一个演示页面。

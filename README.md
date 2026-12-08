@@ -79,7 +79,7 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 - [一页申报骨架](docs/APPLICATION-SKELETON.md)：**不是正文，需本人改写**。
 - [需求→软件](docs/REQUIREMENTS.md)：真实需求、用户故事与官方验收标准对应。
 - [AI 使用说明](docs/AI-USAGE.md)：AI 参与范围、本人负责范围、失误与修正。
-- [答辩 Q&A](docs/QA.md)：13 个追问与证据锚点。
+- [答辩 Q&A](docs/QA.md)：14 个追问与证据锚点。
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,598 行、测试 25/25。
