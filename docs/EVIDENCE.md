@@ -2,7 +2,7 @@
 
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
 **分支**：`main`
-**代码证据提交**：`24ba227`（W2 代码）；`50c7c7d` 为当前 main 的文档/CI 徽章提交。
+**代码证据提交**：`24ba227`（W2 代码）；`45a44a0` 为当前 main 的 W3 材料提交。
 **快照时间**：2026-12-08
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
@@ -68,6 +68,7 @@ exit=1
 
 - run 47994649564（`ab49b23`）：`Sync Mooncakes registry` / `Check` / `Format` / `Test` / `Diff hygiene` 全部 success。
 - run 47994821830（`50c7c7d`）：全部 success。
+- run 47995684828（`45a44a0`）：W3 材料提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
