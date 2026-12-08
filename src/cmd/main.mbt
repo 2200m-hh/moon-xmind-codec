@@ -1,6 +1,8 @@
 ///|
 fn usage_and_exit() -> Unit {
-  println("usage: moon-xmind-codec <inspect|fingerprint|check> <file.xmind>")
+  println(
+    "usage: moon-xmind-codec <inspect|fingerprint|check|markdown> <file.xmind>",
+  )
   @env.exit(2)
 }
 
@@ -58,6 +60,20 @@ fn main {
         Ok(message) => println(message)
         Err(message) => {
           println(message)
+          @env.exit(1)
+        }
+      }
+    "markdown" =>
+      match @xmind.load_document(bytes) {
+        Ok(document) => {
+          let report = @xmind.to_markdown(document)
+          println(report.markdown())
+          for loss in report.losses() {
+            println("# LOSS: " + loss)
+          }
+        }
+        Err(message) => {
+          println("error: " + message)
           @env.exit(1)
         }
       }

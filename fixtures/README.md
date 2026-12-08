@@ -30,6 +30,7 @@
 | `generated/minimal-extra-member.xmind` | DEFLATE level 9 + 额外 `metadata.json` | 证明 ZIP 成员集合变化不影响内容指纹 | `48dda81b50c5a689736fd92b39a9af897eb9445f53018102b40753b608997bf7` |
 | `generated/minimal-reordered.xmind` | DEFLATE level 9 + 反转 JSON 键序 | 证明对象键序不影响指纹 | `0564d11842347a624484531708b6b5e416734b08a8e950d32501e4fb8171d9b6` |
 | `generated/minimal-changed.xmind` | DEFLATE level 9 + 改标题 | 证明内容变化会改变指纹 | `c411266f5988f0c0495ccc7fb7b0176811f706cada9d31bc5fd512899f559a7b` |
+| `generated/modern-relations.xmind` | 手写现代 JSON + 固定时间戳 | 测试 relationships / boundaries / summaries / summary children 解析与 Markdown 往返 | `1d6bf216be879dbe6d8613bd2b86144b409be41f0aa1f2582403d71f890a7c0e` |
 
 ## 无效样本（`invalid/`）
 

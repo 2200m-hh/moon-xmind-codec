@@ -82,6 +82,52 @@ def main() -> None:
     ) as archive:
         _write_member(archive, "content.json", changed)
 
+    relations = [
+        {
+            "id": "sheet-relations",
+            "title": "Relations",
+            "rootTopic": {
+                "id": "root",
+                "title": "Root",
+                "children": {
+                    "attached": [
+                        {
+                            "id": "a",
+                            "title": "A",
+                            "boundaries": [
+                                {"id": "b1", "title": "Group A", "range": "(0,1)"}
+                            ],
+                            "summaries": [
+                                {"id": "sm1", "range": "(0,1)", "topicId": "sum1"}
+                            ],
+                            "children": {
+                                "attached": [
+                                    {"id": "a1", "title": "A1"},
+                                    {"id": "a2", "title": "A2"},
+                                ],
+                                "summary": [{"id": "sum1", "title": "Summary of A"}],
+                            },
+                        },
+                        {"id": "b", "title": "B"},
+                    ]
+                },
+            },
+            "relationships": [
+                {"id": "rel1", "end1Id": "a", "end2Id": "b", "title": "A to B"}
+            ],
+        }
+    ]
+    relations_json = json.dumps(
+        relations, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    with zipfile.ZipFile(
+        OUT / "modern-relations.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", relations_json)
+
     for path in sorted(OUT.glob("*.xmind")):
         print(f"{path.relative_to(ROOT)}\t{path.stat().st_size} bytes")
 

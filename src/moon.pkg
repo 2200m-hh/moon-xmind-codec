@@ -7,6 +7,7 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
   "gmlewis/sha256",
+  "Milky2018/xml",
 }
 
 import {

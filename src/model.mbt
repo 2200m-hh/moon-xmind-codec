@@ -1,4 +1,49 @@
 ///|
+/// Source format of a parsed document.
+pub(all) enum DocumentFormat {
+  Json
+  Xml
+  Markdown
+}
+
+///|
+pub fn DocumentFormat::name(self : DocumentFormat) -> String {
+  match self {
+    Json => "content.json"
+    Xml => "content.xml"
+    Markdown => "markdown"
+  }
+}
+
+///|
+/// A relationship between two topics.
+pub struct Relationship {
+  id : String
+  end1_id : String
+  end2_id : String
+  title : String
+  raw : @json.Json
+}
+
+///|
+/// A boundary around a range of sibling topics.
+pub struct Boundary {
+  id : String
+  title : String
+  range : String
+  raw : @json.Json
+}
+
+///|
+/// A summary node attached to a range of sibling topics.
+pub struct Summary {
+  id : String
+  range : String
+  topic_id : String
+  raw : @json.Json
+}
+
+///|
 /// A topic in an XMind sheet. `raw` keeps the original JSON object so unknown
 /// fields survive a parse/serialize round trip.
 pub struct Topic {
@@ -10,6 +55,9 @@ pub struct Topic {
   href : String?
   children : Array[Topic]
   detached : Array[Topic]
+  summary_children : Array[Topic]
+  boundaries : Array[Boundary]
+  summaries : Array[Summary]
   raw : @json.Json
 }
 
@@ -18,6 +66,7 @@ pub struct Sheet {
   id : String
   title : String
   root : Topic
+  relationships : Array[Relationship]
   raw : @json.Json
 }
 
@@ -25,6 +74,72 @@ pub struct Sheet {
 pub struct Document {
   sheets : Array[Sheet]
   raw : @json.Json
+  format : DocumentFormat
+}
+
+///|
+pub fn Relationship::id(self : Relationship) -> String {
+  self.id
+}
+
+///|
+pub fn Relationship::end1_id(self : Relationship) -> String {
+  self.end1_id
+}
+
+///|
+pub fn Relationship::end2_id(self : Relationship) -> String {
+  self.end2_id
+}
+
+///|
+pub fn Relationship::title(self : Relationship) -> String {
+  self.title
+}
+
+///|
+pub fn Relationship::raw(self : Relationship) -> @json.Json {
+  self.raw
+}
+
+///|
+pub fn Boundary::id(self : Boundary) -> String {
+  self.id
+}
+
+///|
+pub fn Boundary::title(self : Boundary) -> String {
+  self.title
+}
+
+///|
+pub fn Boundary::range(self : Boundary) -> String {
+  self.range
+}
+
+///|
+pub fn Boundary::raw(self : Boundary) -> @json.Json {
+  self.raw
+}
+
+///|
+pub fn Summary::id(self : Summary) -> String {
+  self.id
+}
+
+///|
+pub fn Summary::range(self : Summary) -> String {
+  self.range
+}
+
+///|
+pub fn Summary::topic_id(self : Summary) -> String {
+  self.topic_id
+}
+
+///|
+pub fn Summary::raw(self : Summary) -> @json.Json {
+  self.raw
 }
 
 ///|
@@ -68,6 +183,21 @@ pub fn Topic::detached(self : Topic) -> Array[Topic] {
 }
 
 ///|
+pub fn Topic::summary_children(self : Topic) -> Array[Topic] {
+  self.summary_children
+}
+
+///|
+pub fn Topic::boundaries(self : Topic) -> Array[Boundary] {
+  self.boundaries
+}
+
+///|
+pub fn Topic::summaries(self : Topic) -> Array[Summary] {
+  self.summaries
+}
+
+///|
 pub fn Topic::raw(self : Topic) -> @json.Json {
   self.raw
 }
@@ -79,6 +209,9 @@ pub fn Topic::subtree_count(self : Topic) -> Int32 {
     total = total + child.subtree_count()
   }
   for child in self.detached {
+    total = total + child.subtree_count()
+  }
+  for child in self.summary_children {
     total = total + child.subtree_count()
   }
   total
@@ -94,6 +227,12 @@ pub fn Topic::max_depth(self : Topic) -> Int32 {
     }
   }
   for child in self.detached {
+    let depth = child.max_depth()
+    if depth > deepest {
+      deepest = depth
+    }
+  }
+  for child in self.summary_children {
     let depth = child.max_depth()
     if depth > deepest {
       deepest = depth
@@ -118,6 +257,11 @@ pub fn Sheet::root(self : Sheet) -> Topic {
 }
 
 ///|
+pub fn Sheet::relationships(self : Sheet) -> Array[Relationship] {
+  self.relationships
+}
+
+///|
 pub fn Sheet::raw(self : Sheet) -> @json.Json {
   self.raw
 }
@@ -130,6 +274,11 @@ pub fn Document::sheets(self : Document) -> Array[Sheet] {
 ///|
 pub fn Document::raw(self : Document) -> @json.Json {
   self.raw
+}
+
+///|
+pub fn Document::format(self : Document) -> DocumentFormat {
+  self.format
 }
 
 ///|
@@ -154,6 +303,15 @@ pub fn Document::max_depth(self : Document) -> Int32 {
 }
 
 ///|
+pub fn Document::relationship_count(self : Document) -> Int32 {
+  let mut total = 0
+  for sheet in self.sheets {
+    total = total + sheet.relationships.length()
+  }
+  total
+}
+
+///|
 pub fn Document::to_json_string(self : Document) -> String {
   self.raw.stringify()
 }
@@ -169,7 +327,7 @@ fn field_string(map : Map[String, @json.Json], key : String) -> String {
 ///|
 fn field_opt_string(map : Map[String, @json.Json], key : String) -> String? {
   match map.get(key) {
-    Some(@json.String(value)) => Some(value)
+    Some(@json.String(value)) => if value == "" { None } else { Some(value) }
     _ => None
   }
 }
@@ -227,6 +385,91 @@ fn topic_markers(map : Map[String, @json.Json]) -> Array[String] {
 }
 
 ///|
+fn parse_relationship(value : @json.Json) -> Result[Relationship, String] {
+  let map = match value {
+    @json.Object(value) => value
+    _ => return Err("relationship is not a JSON object")
+  }
+  Ok({
+    id: field_string(map, "id"),
+    end1_id: field_string(map, "end1Id"),
+    end2_id: field_string(map, "end2Id"),
+    title: field_string(map, "title"),
+    raw: value,
+  })
+}
+
+///|
+fn sheet_relationships(
+  map : Map[String, @json.Json],
+) -> Result[Array[Relationship], String] {
+  let parsed : Array[Relationship] = []
+  for item in field_array(map, "relationships") {
+    match parse_relationship(item) {
+      Ok(relationship) => parsed.push(relationship)
+      Err(message) => return Err(message)
+    }
+  }
+  Ok(parsed)
+}
+
+///|
+fn parse_boundary(value : @json.Json) -> Result[Boundary, String] {
+  let map = match value {
+    @json.Object(value) => value
+    _ => return Err("boundary is not a JSON object")
+  }
+  Ok({
+    id: field_string(map, "id"),
+    title: field_string(map, "title"),
+    range: field_string(map, "range"),
+    raw: value,
+  })
+}
+
+///|
+fn topic_boundaries(
+  map : Map[String, @json.Json],
+) -> Result[Array[Boundary], String] {
+  let parsed : Array[Boundary] = []
+  for item in field_array(map, "boundaries") {
+    match parse_boundary(item) {
+      Ok(boundary) => parsed.push(boundary)
+      Err(message) => return Err(message)
+    }
+  }
+  Ok(parsed)
+}
+
+///|
+fn parse_summary(value : @json.Json) -> Result[Summary, String] {
+  let map = match value {
+    @json.Object(value) => value
+    _ => return Err("summary is not a JSON object")
+  }
+  Ok({
+    id: field_string(map, "id"),
+    range: field_string(map, "range"),
+    topic_id: field_string(map, "topicId"),
+    raw: value,
+  })
+}
+
+///|
+fn topic_summaries(
+  map : Map[String, @json.Json],
+) -> Result[Array[Summary], String] {
+  let parsed : Array[Summary] = []
+  for item in field_array(map, "summaries") {
+    match parse_summary(item) {
+      Ok(summary) => parsed.push(summary)
+      Err(message) => return Err(message)
+    }
+  }
+  Ok(parsed)
+}
+
+///|
 fn topic_children(
   map : Map[String, @json.Json],
   key : String,
@@ -264,6 +507,18 @@ pub fn parse_topic(value : @json.Json) -> Result[Topic, String] {
     Ok(value) => value
     Err(message) => return Err(message)
   }
+  let summary_children = match topic_children(map, "summary") {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let boundaries = match topic_boundaries(map) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let summaries = match topic_summaries(map) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
   Ok({
     id: field_string(map, "id"),
     title: field_string(map, "title"),
@@ -273,6 +528,9 @@ pub fn parse_topic(value : @json.Json) -> Result[Topic, String] {
     href: field_opt_string(map, "href"),
     children,
     detached,
+    summary_children,
+    boundaries,
+    summaries,
     raw: value,
   })
 }
@@ -292,12 +550,42 @@ pub fn parse_sheet(value : @json.Json) -> Result[Sheet, String] {
     Ok(value) => value
     Err(message) => return Err(message)
   }
+  let relationships = match sheet_relationships(map) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
   Ok({
     id: field_string(map, "id"),
     title: field_string(map, "title"),
     root,
+    relationships,
     raw: value,
   })
+}
+
+///|
+/// Build a document from a parsed JSON value. `Xml` documents use a JSON
+/// projection produced by the legacy XML adapter, so both formats share one
+/// tree model.
+pub fn document_from_json_value(
+  value : @json.Json,
+  format : DocumentFormat,
+) -> Result[Document, String] {
+  let items = match value {
+    @json.Array(items) => items
+    _ => return Err("content must be a JSON array of sheets")
+  }
+  if items.length() == 0 {
+    return Err("content contains no sheets")
+  }
+  let sheets : Array[Sheet] = []
+  for item in items {
+    match parse_sheet(item) {
+      Ok(sheet) => sheets.push(sheet)
+      Err(message) => return Err(message)
+    }
+  }
+  Ok({ sheets, raw: value, format, })
 }
 
 ///|
@@ -310,19 +598,5 @@ pub fn parse_document(text : String) -> Result[Document, String] {
   ) catch {
     error => return Err("invalid content.json: " + error.to_string())
   }
-  let items = match value {
-    @json.Array(items) => items
-    _ => return Err("content.json must be a JSON array of sheets")
-  }
-  if items.length() == 0 {
-    return Err("content.json contains no sheets")
-  }
-  let sheets : Array[Sheet] = []
-  for item in items {
-    match parse_sheet(item) {
-      Ok(sheet) => sheets.push(sheet)
-      Err(message) => return Err(message)
-    }
-  }
-  Ok({ sheets, raw: value, })
+  document_from_json_value(value, Json)
 }

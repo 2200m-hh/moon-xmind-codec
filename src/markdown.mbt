@@ -1,0 +1,460 @@
+///|
+/// Markdown export plus an explicit list of fields that cannot be recovered.
+pub struct MarkdownReport {
+  markdown : String
+  losses : Array[String]
+}
+
+///|
+pub fn MarkdownReport::markdown(self : MarkdownReport) -> String {
+  self.markdown
+}
+
+///|
+pub fn MarkdownReport::losses(self : MarkdownReport) -> Array[String] {
+  self.losses
+}
+
+///|
+fn indent_text(depth : Int32) -> String {
+  let mut out = ""
+  for i = 0; i < depth; i = i + 1 {
+    out = out + "  "
+  }
+  out
+}
+
+///|
+fn add_loss(losses : Array[String], message : String) -> Unit {
+  if !losses.contains(message) {
+    losses.push(message)
+  }
+}
+
+///|
+fn append_metadata(out : String, depth : Int32, line : String) -> String {
+  out + indent_text(depth) + line + "\n"
+}
+
+///|
+fn topic_to_markdown(
+  topic : Topic,
+  depth : Int32,
+  losses : Array[String],
+) -> String {
+  let mut out = indent_text(depth) + "- " + topic.title() + "\n"
+  if topic.id() != "" {
+    out = append_metadata(out, depth + 1, "@id: " + topic.id())
+  }
+  if topic.labels().length() > 0 {
+    out = append_metadata(
+      out,
+      depth + 1,
+      "@labels: " + topic.labels().join(", "),
+    )
+  }
+  if topic.markers().length() > 0 {
+    out = append_metadata(
+      out,
+      depth + 1,
+      "@markers: " + topic.markers().join(", "),
+    )
+  }
+  match topic.href() {
+    Some(href) => out = append_metadata(out, depth + 1, "@href: " + href)
+    None => ()
+  }
+  match topic.notes() {
+    Some(notes) => {
+      let flattened = notes.replace(old="\n", new=" ")
+      if flattened != notes {
+        add_loss(losses, "notes containing newlines are flattened in Markdown")
+      }
+      out = append_metadata(out, depth + 1, "@note: " + flattened)
+    }
+    None => ()
+  }
+  for boundary in topic.boundaries() {
+    out = append_metadata(
+      out,
+      depth + 1,
+      "@boundary: " +
+      boundary.id() +
+      " | " +
+      boundary.title() +
+      " | " +
+      boundary.range(),
+    )
+  }
+  for summary in topic.summaries() {
+    out = append_metadata(
+      out,
+      depth + 1,
+      "@summary: " +
+      summary.id() +
+      " | " +
+      summary.range() +
+      " | " +
+      summary.topic_id(),
+    )
+  }
+  if topic.summary_children().length() > 0 {
+    add_loss(losses, "summary child topics are not represented in Markdown")
+  }
+  if topic.detached().length() > 0 {
+    add_loss(losses, "nested detached topics are not represented in Markdown")
+  }
+  for child in topic.children() {
+    out = out + topic_to_markdown(child, depth + 1, losses)
+  }
+  out
+}
+
+///|
+/// Export a document to a deterministic Markdown outline. The format keeps
+/// ids, labels, markers, href, notes, boundaries, summaries and sheet-level
+/// relationships as `@` metadata lines so they can be imported again.
+pub fn to_markdown(document : Document) -> MarkdownReport {
+  let losses : Array[String] = []
+  add_loss(
+    losses, "unknown JSON fields (theme, extensions, style, etc.) are not represented",
+  )
+  let mut out = ""
+  for sheet in document.sheets() {
+    out = out + "# " + sheet.title() + "\n"
+    if sheet.id() != "" {
+      out = append_metadata(out, 0, "@id: " + sheet.id())
+    }
+    for relationship in sheet.relationships() {
+      out = append_metadata(
+        out,
+        0,
+        "@relationship: " +
+        relationship.id() +
+        " | " +
+        relationship.end1_id() +
+        " | " +
+        relationship.end2_id() +
+        " | " +
+        relationship.title(),
+      )
+    }
+    out = out + topic_to_markdown(sheet.root(), 0, losses)
+    if sheet.root().detached().length() > 0 {
+      out = out + "## Detached\n"
+      for topic in sheet.root().detached() {
+        out = out + topic_to_markdown(topic, 0, losses)
+      }
+    }
+  }
+  { markdown: out, losses, }
+}
+
+///|
+priv struct MdTopic {
+  mut id : String
+  title : String
+  labels : Array[String]
+  markers : Array[String]
+  mut href : String?
+  mut note : String?
+  boundaries : Array[(String, String, String)]
+  summaries : Array[(String, String, String)]
+  children : Array[MdTopic]
+  detached : Array[MdTopic]
+}
+
+///|
+priv struct MdSheet {
+  id : String
+  title : String
+  relationships : Array[(String, String, String, String)]
+  root_holder : Array[MdTopic]
+  detached : Array[MdTopic]
+}
+
+///|
+fn split_parts(text : String, separator : String) -> Array[String] {
+  let parts : Array[String] = []
+  for part in text.split(separator) {
+    parts.push(part.to_owned())
+  }
+  parts
+}
+
+///|
+fn md_parse_boundary(text : String) -> (String, String, String)? {
+  let parts = split_parts(text, " | ")
+  if parts.length() != 3 {
+    return None
+  }
+  Some((parts[0], parts[1], parts[2]))
+}
+
+///|
+fn md_parse_relationship(text : String) -> (String, String, String, String)? {
+  let parts = split_parts(text, " | ")
+  if parts.length() != 4 {
+    return None
+  }
+  Some((parts[0], parts[1], parts[2], parts[3]))
+}
+
+///|
+fn md_topic_to_json(topic : MdTopic) -> @json.Json {
+  let label_json : Array[@json.Json] = []
+  for label in topic.labels {
+    label_json.push(@json.Json::string(label))
+  }
+  let marker_json : Array[@json.Json] = []
+  for marker in topic.markers {
+    marker_json.push(
+      @json.Json::object(Map([("markerId", @json.Json::string(marker))])),
+    )
+  }
+  let boundary_json : Array[@json.Json] = []
+  for (id, title, range) in topic.boundaries {
+    boundary_json.push(
+      @json.Json::object(
+        Map([
+          ("id", @json.Json::string(id)),
+          ("title", @json.Json::string(title)),
+          ("range", @json.Json::string(range)),
+        ]),
+      ),
+    )
+  }
+  let summary_json : Array[@json.Json] = []
+  for (id, range, topic_id) in topic.summaries {
+    summary_json.push(
+      @json.Json::object(
+        Map([
+          ("id", @json.Json::string(id)),
+          ("range", @json.Json::string(range)),
+          ("topicId", @json.Json::string(topic_id)),
+        ]),
+      ),
+    )
+  }
+  let attached_json : Array[@json.Json] = []
+  for child in topic.children {
+    attached_json.push(md_topic_to_json(child))
+  }
+  let detached_json : Array[@json.Json] = []
+  for child in topic.detached {
+    detached_json.push(md_topic_to_json(child))
+  }
+  let notes_json = match topic.note {
+    Some(note) =>
+      @json.Json::object(
+        Map([
+          (
+            "plain",
+            @json.Json::object(Map([("content", @json.Json::string(note))])),
+          ),
+        ]),
+      )
+    None => @json.Json::null()
+  }
+  let href_json = match topic.href {
+    Some(href) => @json.Json::string(href)
+    None => @json.Json::null()
+  }
+  @json.Json::object(
+    Map([
+      ("id", @json.Json::string(topic.id)),
+      ("title", @json.Json::string(topic.title)),
+      ("href", href_json),
+      ("labels", @json.Json::array(label_json)),
+      ("markers", @json.Json::array(marker_json)),
+      ("notes", notes_json),
+      ("boundaries", @json.Json::array(boundary_json)),
+      ("summaries", @json.Json::array(summary_json)),
+      (
+        "children",
+        @json.Json::object(
+          Map([
+            ("attached", @json.Json::array(attached_json)),
+            ("detached", @json.Json::array(detached_json)),
+            ("summary", @json.Json::array([])),
+          ]),
+        ),
+      ),
+    ]),
+  )
+}
+
+///|
+fn md_sheet_to_json(sheet : MdSheet) -> Result[@json.Json, String] {
+  if sheet.root_holder.length() == 0 {
+    return Err("sheet '\{sheet.title}' has no root topic")
+  }
+  let root = sheet.root_holder[0]
+  for topic in sheet.detached {
+    root.detached.push(topic)
+  }
+  let relationship_json : Array[@json.Json] = []
+  for (id, end1, end2, title) in sheet.relationships {
+    relationship_json.push(
+      @json.Json::object(
+        Map([
+          ("id", @json.Json::string(id)),
+          ("end1Id", @json.Json::string(end1)),
+          ("end2Id", @json.Json::string(end2)),
+          ("title", @json.Json::string(title)),
+        ]),
+      ),
+    )
+  }
+  Ok(
+    @json.Json::object(
+      Map([
+        ("id", @json.Json::string(sheet.id)),
+        ("title", @json.Json::string(sheet.title)),
+        ("rootTopic", md_topic_to_json(root)),
+        ("relationships", @json.Json::array(relationship_json)),
+      ]),
+    ),
+  )
+}
+
+///|
+/// Import the Markdown subset emitted by `to_markdown`.
+pub fn from_markdown(markdown : String) -> Result[Document, String] {
+  let sheets : Array[MdSheet] = []
+  let mut current_sheet : MdSheet? = None
+  let mut stack : Array[MdTopic] = []
+  let mut detached_mode = false
+  for raw_line in markdown.split("\n") {
+    let line = raw_line.to_owned()
+    let content = line.trim_start(chars=" ")
+    if content == "" {
+      continue
+    }
+    if content.has_prefix("# ") {
+      match current_sheet {
+        Some(sheet) => sheets.push(sheet)
+        None => ()
+      }
+      current_sheet = Some({
+        id: "",
+        title: content[2:].to_owned(),
+        relationships: [],
+        root_holder: [],
+        detached: [],
+      })
+      stack = []
+      detached_mode = false
+    } else if content == "## Detached" {
+      detached_mode = true
+      stack = []
+    } else if content.has_prefix("@relationship: ") {
+      match current_sheet {
+        Some(sheet) =>
+          match md_parse_relationship(content[15:].to_owned()) {
+            Some(value) => sheet.relationships.push(value)
+            None => return Err("invalid @relationship line")
+          }
+        None => return Err("@relationship before sheet heading")
+      }
+    } else if content.has_prefix("- ") {
+      let spaces = line.length() - content.length()
+      let depth = spaces / 2
+      let topic : MdTopic = {
+        id: "",
+        title: content[2:].to_owned(),
+        labels: [],
+        markers: [],
+        href: None,
+        note: None,
+        boundaries: [],
+        summaries: [],
+        children: [],
+        detached: [],
+      }
+      if detached_mode {
+        if depth == 0 {
+          match current_sheet {
+            Some(sheet) => sheet.detached.push(topic)
+            None => return Err("topic before sheet heading")
+          }
+        } else if stack.length() >= depth {
+          stack[depth - 1].children.push(topic)
+        } else {
+          return Err("detached topic indentation is inconsistent")
+        }
+        while stack.length() > depth {
+          let _ = stack.pop()
+        }
+        stack.push(topic)
+      } else if depth == 0 {
+        match current_sheet {
+          Some(sheet) => {
+            if sheet.root_holder.length() > 0 {
+              return Err("sheet has multiple root topics")
+            }
+            sheet.root_holder.push(topic)
+          }
+          None => return Err("topic before sheet heading")
+        }
+        stack = [topic]
+      } else {
+        if stack.length() < depth {
+          return Err("topic indentation is inconsistent")
+        }
+        stack[depth - 1].children.push(topic)
+        while stack.length() > depth {
+          let _ = stack.pop()
+        }
+        stack.push(topic)
+      }
+    } else if content.has_prefix("@id: ") {
+      if stack.length() > 0 {
+        stack[stack.length() - 1].id = content[5:].to_owned()
+      }
+    } else if content.has_prefix("@") {
+      if stack.length() == 0 {
+        return Err("metadata line has no topic")
+      }
+      let topic = stack[stack.length() - 1]
+      if content.has_prefix("@labels: ") {
+        for label in split_parts(content[9:].to_owned(), ", ") {
+          topic.labels.push(label)
+        }
+      } else if content.has_prefix("@markers: ") {
+        for marker in split_parts(content[10:].to_owned(), ", ") {
+          topic.markers.push(marker)
+        }
+      } else if content.has_prefix("@href: ") {
+        topic.href = Some(content[7:].to_owned())
+      } else if content.has_prefix("@note: ") {
+        topic.note = Some(content[7:].to_owned())
+      } else if content.has_prefix("@boundary: ") {
+        match md_parse_boundary(content[11:].to_owned()) {
+          Some(value) => topic.boundaries.push(value)
+          None => return Err("invalid @boundary line")
+        }
+      } else if content.has_prefix("@summary: ") {
+        match md_parse_boundary(content[10:].to_owned()) {
+          Some(value) => topic.summaries.push(value)
+          None => return Err("invalid @summary line")
+        }
+      }
+    }
+  }
+  match current_sheet {
+    Some(sheet) => sheets.push(sheet)
+    None => ()
+  }
+  if sheets.length() == 0 {
+    return Err("Markdown contains no sheet heading")
+  }
+  let sheet_json : Array[@json.Json] = []
+  for sheet in sheets {
+    match md_sheet_to_json(sheet) {
+      Ok(value) => sheet_json.push(value)
+      Err(message) => return Err(message)
+    }
+  }
+  document_from_json_value(@json.Json::array(sheet_json), Markdown)
+}

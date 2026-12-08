@@ -62,9 +62,9 @@ pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
   let archive = @zip.Archive::of_bytes(bytes)
   assert_safe_archive(archive)
   let format = if has_member(archive, "content.json") {
-    Json
+    PackageFormat::Json
   } else if has_member(archive, "content.xml") {
-    Xml
+    PackageFormat::Xml
   } else {
     fail("not an .xmind package: missing content.json/content.xml")
   }
@@ -96,7 +96,7 @@ pub fn load_document(bytes : Bytes) -> Result[Document, String] {
   let info = load_bytes(bytes) catch { error => return Err(error.to_string()) }
   match info.format {
     Json => parse_document(info.content)
-    Xml => Err("legacy content.xml document parsing is not implemented")
+    Xml => parse_legacy_document(info.content)
   }
 }
 
@@ -107,7 +107,10 @@ pub fn check_bytes(bytes : Bytes) -> Result[String, String] {
     Ok(document) => {
       let sheets = document.sheets().length()
       let topics = document.topic_count()
-      Ok("check: PASS sheets=\{sheets} topics=\{topics}")
+      let relationships = document.relationship_count()
+      Ok(
+        "check: PASS format=\{document.format().name()} sheets=\{sheets} topics=\{topics} relationships=\{relationships}",
+      )
     }
     Err(message) => Err("check: FAIL " + message)
   }
@@ -126,10 +129,15 @@ pub fn summary(path : String, info : PackageInfo) -> String raise {
     Json =>
       match parse_document(info.content) {
         Ok(document) =>
-          "sheets=\{document.sheets().length()} topics=\{document.topic_count()} depth=\{document.max_depth()}"
+          "sheets=\{document.sheets().length()} topics=\{document.topic_count()} depth=\{document.max_depth()} relationships=\{document.relationship_count()}"
         Err(message) => "document-error=\{message}"
       }
-    Xml => "sheets=n/a topics=n/a depth=n/a"
+    Xml =>
+      match parse_legacy_document(info.content) {
+        Ok(document) =>
+          "sheets=\{document.sheets().length()} topics=\{document.topic_count()} depth=\{document.max_depth()} relationships=\{document.relationship_count()}"
+        Err(message) => "document-error=\{message}"
+      }
   }
   "path=\{path} format=\{format} members=\{count} \{structure} digest=\{digest}"
 }

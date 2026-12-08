@@ -16,4 +16,5 @@ import {
   "bobzhang/zip@0.1.4",
   "gmlewis/sha256@0.18.3",
   "moonbitlang/x@0.5.0",
+  "Milky2018/xml@0.6.1",
 }

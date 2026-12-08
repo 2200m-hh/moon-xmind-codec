@@ -70,3 +70,49 @@ test "reject parent-directory member" {
   let message = load_error(bytes)
   assert_true(message.contains("parent-directory segment"))
 }
+
+///|
+test "parse legacy content.xml" {
+  let document = document_fixture("fixtures/legacy/demo.xmind")
+  assert_eq(document.format().name(), "content.xml")
+  assert_eq(document.sheets().length(), 2)
+  assert_eq(document.topic_count(), 15)
+  assert_eq(document.max_depth(), 4)
+  assert_eq(document.relationship_count(), 1)
+  assert_eq(document.sheets()[0].title(), "first sheet")
+  assert_eq(document.sheets()[0].root().title(), "root node")
+  assert_eq(document.sheets()[0].root().detached().length(), 1)
+}
+
+///|
+test "parse legacy labels notes markers href" {
+  let document = document_fixture("fixtures/legacy/demo.xmind")
+  let sheet = document.sheets()[1]
+  let redirection = sheet.root().children()[0]
+  assert_eq(redirection.title(), "redirection to the first sheet")
+  let labelled = redirection.children()[0]
+  assert_eq(labelled.title(), "sub topic")
+  assert_eq(labelled.labels().length(), 1)
+  assert_eq(labelled.labels()[0], "a label")
+  let notes_topic = sheet.root().children()[2]
+  assert_eq(notes_topic.notes(), Some("notes for this topic"))
+  let url_topic = sheet.root().children()[1]
+  assert_eq(url_topic.href(), Some("https://xmind.net"))
+  assert_eq(sheet.relationships()[0].title(), "relationship test")
+}
+
+///|
+test "parse modern relationships boundaries and summaries" {
+  let document = document_fixture("fixtures/generated/modern-relations.xmind")
+  let sheet = document.sheets()[0]
+  assert_eq(sheet.relationships().length(), 1)
+  assert_eq(sheet.relationships()[0].end1_id(), "a")
+  assert_eq(sheet.relationships()[0].end2_id(), "b")
+  let a = sheet.root().children()[0]
+  assert_eq(a.boundaries().length(), 1)
+  assert_eq(a.boundaries()[0].title(), "Group A")
+  assert_eq(a.summaries().length(), 1)
+  assert_eq(a.summaries()[0].topic_id(), "sum1")
+  assert_eq(a.summary_children().length(), 1)
+  assert_eq(a.summary_children()[0].title(), "Summary of A")
+}
