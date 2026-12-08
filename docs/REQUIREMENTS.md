@@ -1,0 +1,48 @@
+# 真实需求 → 软件
+
+> 官方十二月赛原文：「用 MoonBit 与 AI，把真实需求做成开源软件。」「使用 MoonBit 与 AI 编程工具，把一个真实需求做成可运行、可测试、可维护的软件项目。」（https://moonbitlang.github.io/Hackathon2026/ ，2026-12-08 抓取）
+>
+> 官方方向明确包含「工具库」「开发者工具」「CLI」；本项目属于这一类，不是渲染器或桌面应用。
+
+## 1. 需求是什么
+
+**需求一句话**：开发者需要一个能在 MoonBit 工具链里读取 `.xmind`、判断内容是否真的变化、并能在 CI 里拦住危险/损坏包的工具。
+
+拆成 4 个可验收的用户故事：
+
+| 编号 | 用户故事 | 验收方式 |
+|---|---|---|
+| R1 | 作为开发者，我想读取 XMind 26.x 的 `content.json`，看到 sheet/topic/备注/标签等结构 | `inspect` 输出 sheet/topic/depth |
+| R2 | 作为 CI 维护者，我想判断「重新导出/重新压缩后内容有没有变」，而不是比较文件哈希 | 同内容 4 种 ZIP 打包 → 同一指纹；改标题 → 不同指纹 |
+| R3 | 作为旧版用户，我想读 xmap 2.0 的 `content.xml`，不想被「只支持新格式」挡在外面 | `check demo.xmind` → `PASS format=content.xml` |
+| R4 | 作为自动化脚本，我想在遇到 `../` 路径逃逸或结构损坏时拿到非零退出码和具体原因 | `check traversal.xmind` → exit 1 + 成员名 |
+
+> 需求来源说明：这些需求来自对真实 `.xmind` 包结构（现代 JSON / 旧版 XML）和开发者工作流（CI/归档/迁移）的观察，不是市场调研或虚构用户数据。
+
+## 2. 软件形态
+
+- **库**：`src/` 下的 MoonBit 包，供其他 MoonBit 程序调用。
+- **CLI**：`src/cmd`，四个命令：`inspect` / `fingerprint` / `check` / `markdown`。
+- **可运行示例**：`fixtures/` 离线样本 + `scripts/demo.sh`。
+- **可维护性**：25 个测试、CI、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`。
+
+## 3. 和官方验收标准的对应
+
+| 官方要求 | 本项目证据 |
+|---|---|
+| MoonBit 为主 | 有效非测试源码 1,598 行；核心读写/指纹/模型/CLI 均为 MoonBit |
+| 仓库公开、连续提交 | https://github.com/2200m-hh/moon-xmind-codec；P0→W1→W2→W3/W4 连续提交 |
+| 能够运行：README、示例、测试 | `README.md`、`scripts/demo.sh`、`moon test` 25/25 |
+| 已有项目需本期实质新增 | 本项目从 0 新建；`b2dfbcd` 起全部为本期提交 |
+| 开源合规 | MIT；第三方依赖/样本来源许可证见 `README.md` 与 `fixtures/README.md` |
+| AI 可解释 | `docs/AI-USAGE.md`：AI 参与范围、本人负责范围、AI 失误与修正 |
+
+## 4. 不做什么
+
+- 不做脑图渲染器/桌面 GUI；官方方向允许工具库与 CLI，不需要扩成应用。
+- 不宣称「全版本兼容」；只覆盖兼容矩阵里的样本。
+- 不把 Markdown 往返说成无损；`# LOSS:` 明确列出丢失项。
+
+## 5. 结论
+
+这是一个**边界清晰的开发者工具**：需求（内容漂移检测/跨版本读取/CI 安全）→ 可运行 CLI + 库 → 测试/CI/证据。它符合官方「工具库/开发者工具」方向，而不是靠提示词生成一个演示页面。

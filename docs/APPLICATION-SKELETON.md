@@ -51,6 +51,8 @@
 ### 8. 链接
 
 - 仓库：https://github.com/2200m-hh/moon-xmind-codec
+- 需求→软件：`docs/REQUIREMENTS.md`
+- AI 使用说明：`docs/AI-USAGE.md`
 - 兼容矩阵：`docs/COMPATIBILITY.md`
 - 证据索引：`docs/EVIDENCE.md`
 - 演示：`docs/DEMO.md`
