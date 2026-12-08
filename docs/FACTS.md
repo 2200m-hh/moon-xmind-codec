@@ -1,0 +1,50 @@
+# 可核实事实清单（给申报人写正文用）
+
+> 这是**事实卡片**，不是正文。正文请本人用自己的语言写；这里只列可以逐条核对的数字、命令和链接。
+
+## 1. 一句话
+
+`moon-xmind-codec` 用 MoonBit 读取/校验 `.xmind`，并用内容级指纹区分「ZIP 字节变了」和「导图内容变了」。
+
+## 2. 已验证事实
+
+| 事实 | 数字/输出 | 证据 |
+|---|---|---|
+| 真实现代包可读 | XMind 26.02 应用包；1 sheet / 6 topic / depth 2 | `inspect fixtures/modern/real-app-fixture.xmind` |
+| 同内容不同 ZIP 指纹相同 | DEFLATE / STORED / 加成员 / 键序反转 → 同一 `e146142b...64b22` | `scripts/demo.sh` 第 2 段 |
+| 改一个标题指纹变化 | `f7039b6f...87123` | `scripts/demo.sh` 第 3 段 |
+| 旧版 XML 可结构化解析 | 2 sheet / 15 topic / depth 4 / 1 relationship | `check fixtures/legacy/demo.xmind` |
+| ZIP 路径逃逸被拒绝 | `parent-directory segment`，exit 1 | `check fixtures/invalid/traversal.xmind` |
+| 关系/边界/概要可解析 | 6 topic / 1 relationship / 1 boundary / 1 summary | `modern-relations.xmind` |
+| Markdown 往返有明确丢失项 | 4 条 round-trip 测试 + `# LOSS:` 输出 | `markdown_test.mbt` |
+| 测试 | 25/25 | `moon test --target js --deny-warn` |
+| 有效非测试源码 | 1,598 行（原始 1,906） | `python scripts/stats.py` |
+| CI | GitHub Actions 全部步骤 success | run 47995894712 / 47995684828 |
+
+## 3. 可以安全写的句子
+
+- 「当前覆盖 5 个真实/夹具样本与 7 个派生变体。」
+- 「现代版内容指纹与 ZIP 压缩方式解耦；旧版 XML 已结构化解析，但尚未实现内容指纹。」
+- 「Markdown 导出会明确列出未知字段、summary child、嵌套 detached 等丢失项。」
+- 「项目不宣称全版本兼容；未验证项写在兼容矩阵里。」
+
+## 4. 不要写的句子
+
+- 「首个 / 唯一 / 填补空白 / 官方支持 / 全版本兼容」。
+- 「完全无损往返」——直接看 `# LOSS:`。
+- 「有 N 个用户 / 被 N 个项目采用」——没有数据。
+- 「保证获奖 / 保证通过验收」。
+
+## 5. 可直接引用的链接
+
+- 仓库：https://github.com/2200m-hh/moon-xmind-codec
+- 兼容矩阵：`docs/COMPATIBILITY.md`
+- 证据索引：`docs/EVIDENCE.md`
+- 演示：`docs/DEMO.md`
+- Q&A：`docs/QA.md`
+
+## 6. 仍需本人确认
+
+- 十二月赛报名状态、初审状态、截止日期。
+- 一页正文是否要求「md、非 AI 撰写」；以当次报名表说明为准。
+- 是否录制三分钟演示视频；脚本已备（`scripts/demo.sh`），录屏未录。

@@ -7,6 +7,8 @@
 | [`DEMO.md`](DEMO.md) | 三分钟演示脚本、预期输出、离线备用方案 |
 | [`APPLICATION-SKELETON.md`](APPLICATION-SKELETON.md) | 一页申报正文骨架（**非正文，需本人改写**） |
 | [`QA.md`](QA.md) | 12 个高频追问与证据锚点 |
+| [`FACTS.md`](FACTS.md) | 给申报人的事实卡片：可写/不可写/待确认 |
+| [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | W4 冻结检查清单 |
 
 ## 快速核对
 
