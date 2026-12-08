@@ -44,8 +44,16 @@ moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmi
 ```text
 path=fixtures/modern/real-app-fixture.xmind format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
 4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
-check: FAIL Failure(... unsafe member ../evil.txt: parent-directory segment)
+check: PASS format=content.xml sheets=2 topics=15 relationships=1
+# Relations
+@id: sheet-relations
+@relationship: rel1 | a | b | A to B
+- Root
+  @id: root
+...
 ```
+
+恶意样本 `fixtures/invalid/traversal.xmind` 的 `check` 会以非零退出并提示 `parent-directory segment`。
 
 ## 已验证事实（2026-12-08）
 
