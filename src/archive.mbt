@@ -1,0 +1,101 @@
+///|
+/// Detected storage format inside an .xmind ZIP package.
+pub(all) enum PackageFormat {
+  Json
+  Xml
+}
+
+///|
+/// Minimal loaded package used by the feasibility spike.
+pub struct PackageInfo {
+  format : PackageFormat
+  content : String
+  member_count : Int32
+}
+
+///|
+pub fn PackageFormat::name(self : PackageFormat) -> String {
+  match self {
+    Json => "content.json"
+    Xml => "content.xml"
+  }
+}
+
+///|
+pub fn PackageInfo::format(self : PackageInfo) -> PackageFormat {
+  self.format
+}
+
+///|
+pub fn PackageInfo::content(self : PackageInfo) -> String {
+  self.content
+}
+
+///|
+pub fn PackageInfo::member_count(self : PackageInfo) -> Int32 {
+  self.member_count
+}
+
+///|
+fn has_member(archive : @zip.Archive, name : String) -> Bool {
+  archive.mem(@fpath.Fpath(name))
+}
+
+///|
+fn read_member_text(archive : @zip.Archive, name : String) -> String raise {
+  let entry = match archive.find(@fpath.Fpath(name)) {
+    Some(m) => m
+    None => fail("missing ZIP member: " + name)
+  }
+  match entry.kind() {
+    @member.File(file) => @utf8.decode(file.to_bytes())
+    @member.Dir => fail("ZIP member is a directory: " + name)
+  }
+}
+
+///|
+/// Load an .xmind package from bytes.
+///
+/// Modern packages carry `content.json`; legacy packages carry `content.xml`.
+/// A modern package may also contain a placeholder `content.xml`, so JSON wins.
+pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
+  let archive = @zip.Archive::of_bytes(bytes)
+  let format = if has_member(archive, "content.json") {
+    Json
+  } else if has_member(archive, "content.xml") {
+    Xml
+  } else {
+    fail("not an .xmind package: missing content.json/content.xml")
+  }
+  let content = read_member_text(archive, format.name())
+  { format, content, member_count: archive.member_count().to_int(), }
+}
+
+///|
+/// RFC 8785-style canonical SHA-256 of a modern `content.json` document.
+pub fn fingerprint_json(text : String) -> String raise {
+  match canonical_digest(text) {
+    Ok(digest) => digest
+    Err(message) => fail(message)
+  }
+}
+
+///|
+pub fn fingerprint(info : PackageInfo) -> String raise {
+  match info.format {
+    Json => fingerprint_json(info.content)
+    Xml => fail("content.xml fingerprint is not implemented in the spike")
+  }
+}
+
+///|
+/// Compact summary for the CLI.
+pub fn summary(path : String, info : PackageInfo) -> String raise {
+  let digest = match info.format {
+    Json => fingerprint_json(info.content)
+    Xml => "(not implemented)"
+  }
+  let format = info.format.name()
+  let count = info.member_count
+  "path=\{path} format=\{format} members=\{count} digest=\{digest}"
+}

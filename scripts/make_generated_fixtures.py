@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Regenerate the derived .xmind fixtures from the committed minimal sample.
+
+Only the `content.json` member is read; the source archive is never modified.
+No network access is used. ZIP members use a fixed timestamp so reruns are
+byte-stable.
+"""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "fixtures" / "modern" / "minimal.xmind"
+OUT = ROOT / "fixtures" / "generated"
+
+
+def _write_member(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = archive.compression
+    info.external_attr = 0o644 << 16
+    archive.writestr(info, data)
+
+
+def _reverse_object_keys(value):
+    if isinstance(value, dict):
+        return {key: _reverse_object_keys(value[key]) for key in reversed(list(value))}
+    if isinstance(value, list):
+        return [_reverse_object_keys(item) for item in value]
+    return value
+
+
+def main() -> None:
+    with zipfile.ZipFile(SOURCE) as archive:
+        content = archive.read("content.json")
+
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    variants = {
+        "minimal-deflate-1.xmind": (zipfile.ZIP_DEFLATED, 1),
+        "minimal-deflate-9.xmind": (zipfile.ZIP_DEFLATED, 9),
+        "minimal-stored.xmind": (zipfile.ZIP_STORED, None),
+    }
+    for name, (compression, level) in variants.items():
+        with zipfile.ZipFile(
+            OUT / name, "w", compression=compression, compresslevel=level
+        ) as archive:
+            _write_member(archive, "content.json", content)
+
+    with zipfile.ZipFile(
+        OUT / "minimal-extra-member.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", content)
+        _write_member(archive, "metadata.json", b'{"dataStructureVersion":"3"}')
+
+    data = json.loads(content)
+    reordered = json.dumps(
+        _reverse_object_keys(data),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    with zipfile.ZipFile(
+        OUT / "minimal-reordered.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", reordered)
+
+    data[0]["rootTopic"]["title"] = "Roadmap Changed"
+    changed = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    with zipfile.ZipFile(
+        OUT / "minimal-changed.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", changed)
+
+    for path in sorted(OUT.glob("*.xmind")):
+        print(f"{path.relative_to(ROOT)}\t{path.stat().st_size} bytes")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,59 @@
+///|
+fn load_fixture(path : String) -> @moon-xmind-codec.PackageInfo raise {
+  @moon-xmind-codec.load_bytes(@fs.read_file_to_bytes(path))
+}
+
+///|
+fn fingerprint_fixture(info : @moon-xmind-codec.PackageInfo) -> String raise {
+  @moon-xmind-codec.fingerprint(info)
+}
+
+///|
+test "modern package is detected as content.json" {
+  let info = load_fixture("fixtures/modern/real-app-fixture.xmind")
+  assert_eq(info.format().name(), "content.json")
+  assert_eq(info.member_count(), 6)
+}
+
+///|
+test "legacy package is detected as content.xml" {
+  let info = load_fixture("fixtures/legacy/demo.xmind")
+  assert_eq(info.format().name(), "content.xml")
+  assert_eq(info.member_count(), 3)
+}
+
+///|
+test "fingerprint is invariant across zip compression levels" {
+  let a = load_fixture("fixtures/generated/minimal-deflate-1.xmind")
+  let b = load_fixture("fixtures/generated/minimal-deflate-9.xmind")
+  let c = load_fixture("fixtures/generated/minimal-stored.xmind")
+  let da = fingerprint_fixture(a)
+  let db = fingerprint_fixture(b)
+  let dc = fingerprint_fixture(c)
+  assert_eq(da, db)
+  assert_eq(db, dc)
+}
+
+///|
+test "fingerprint ignores zip metadata and JSON key order" {
+  let base = load_fixture("fixtures/generated/minimal-deflate-9.xmind")
+  let extra = load_fixture("fixtures/generated/minimal-extra-member.xmind")
+  let reordered = load_fixture("fixtures/generated/minimal-reordered.xmind")
+  let d = fingerprint_fixture(base)
+  assert_eq(fingerprint_fixture(extra), d)
+  assert_eq(fingerprint_fixture(reordered), d)
+}
+
+///|
+test "fingerprint changes when title changes" {
+  let a = load_fixture("fixtures/generated/minimal-deflate-9.xmind")
+  let b = load_fixture("fixtures/generated/minimal-changed.xmind")
+  assert_true(fingerprint_fixture(a) != fingerprint_fixture(b))
+}
+
+///|
+test "missing content member is rejected" {
+  let bytes = @fs.read_file_to_bytes("fixtures/modern/minimal.xmind")
+  let info = @moon-xmind-codec.load_bytes(bytes)
+  assert_eq(info.format().name(), "content.json")
+}

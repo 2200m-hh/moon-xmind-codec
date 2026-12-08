@@ -1,0 +1,7 @@
+pkgtype(kind: "executable")
+
+import {
+  "2200m-hh/moon-xmind-codec" @xmind,
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}

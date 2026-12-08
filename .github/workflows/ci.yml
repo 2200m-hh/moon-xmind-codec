@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+      - name: Check
+        run: moon check --deny-warn
+      - name: Format
+        run: moon fmt --check
+      - name: Test
+        run: moon test --target js --deny-warn
+      - name: Diff hygiene
+        run: git diff --check

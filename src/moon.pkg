@@ -1,0 +1,14 @@
+// Library package: .xmind package reading, model, canonical fingerprint, checks.
+
+import {
+  "bobzhang/zip",
+  "bobzhang/zip/member",
+  "bobzhang/zip/types/fpath",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "gmlewis/sha256",
+}
+
+import {
+  "moonbitlang/x/fs",
+} for "test"
