@@ -17,7 +17,7 @@
 | 测试 | **25/25 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
 | 派生变体 | 7 个 | `fixtures/generated/` |
-| CI | 多次成功（最近 run 47996389311） | GitHub Actions |
+| CI | 多次成功（例：run 47996389311） | GitHub Actions |
 
 ## 2. 声明 → 代码 → 测试 → 命令
 
