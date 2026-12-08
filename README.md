@@ -82,6 +82,7 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 - [答辩 Q&A](docs/QA.md)：14 个追问与证据锚点。
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
+- [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
 - 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,598 行、测试 25/25。
 
 ## 已知限制

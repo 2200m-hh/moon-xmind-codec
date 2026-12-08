@@ -11,6 +11,7 @@
 | [`QA.md`](QA.md) | 14 个高频追问与证据锚点 |
 | [`FACTS.md`](FACTS.md) | 给申报人的事实卡片：可写/不可写/待确认 |
 | [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | W4 冻结检查清单 |
+| [`REGISTRATION.md`](REGISTRATION.md) | 十二月赛报名表字段清单与敏感信息边界 |
 
 ## 快速核对
 
