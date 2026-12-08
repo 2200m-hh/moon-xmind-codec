@@ -19,6 +19,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段�
 - 解析关系、边界、概要：sheet 级 `relationships`，topic 级 `boundaries` / `summaries` / summary children。
 - 旧版 `content.xml` 结构化解析：sheet、topic、attached/detached、labels、notes、markers、relationships 映射到同一主题树。
 - Markdown 导出/导入：`@id`、`@labels`、`@markers`、`@href`、`@note`、`@boundary`、`@summary`、`@relationship` 元数据行；导出同时给出丢失报告。
+- 结构差异：`diff` 按 ID 对齐，输出新增/删除主题、标题/备注/标签/标记/关系变化；有差异时退出码为 1。
 - 对现代版 `content.json` 生成规范化 SHA-256：
   - 对象键按 UTF-16 code unit 排序；
   - 字符串按 JSON 规则转义，保留 Unicode；
@@ -28,7 +29,8 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段�
   - `inspect`：格式、成员数、sheet/topic/depth、指纹；
   - `fingerprint`：只输出内容指纹；
   - `check`：ZIP 安全 + JSON/XML 解析 + 主题树检查；
-  - `markdown`：导出 Markdown，并打印 `# LOSS:` 丢失项。
+  - `markdown`：导出 Markdown，并打印 `# LOSS:` 丢失项；
+  - `diff`：比较两个 `.xmind`，输出新增/删除/修改；无差异退出 0，有差异退出 1。
 
 ## 快速开始
 
@@ -39,6 +41,7 @@ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 moon run src/cmd --target js -- fingerprint fixtures/modern/real-app-fixture.xmind
 moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
 moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
+moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
 ```
 
 预期输出（路径随机器变化）：
@@ -53,6 +56,12 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 - Root
   @id: root
 ...
+diff: 5 change(s)
+~ topic Roadmap / Roadmap / Q2 notes: (none) -> [Q2 notes for the diff demo.]
+- topic Roadmap / Roadmap / Q2 / Payment
++ topic Roadmap / Roadmap / Q2 / Refund
++ topic Roadmap / Roadmap / Q3
++ relationship rel-q2-q3
 ```
 
 恶意样本 `fixtures/invalid/traversal.xmind` 的 `check` 会以非零退出并提示 `parent-directory segment`。
@@ -64,8 +73,8 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
-- `moon test --target js`：25/25 通过。
-- 当前非测试源码 1,906 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,598 行**（2026-12-08）。
+- `moon test --target js`：29/29 通过。
+- 当前非测试源码 2,283 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,929 行**（2026-12-08）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
@@ -83,7 +92,7 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,598 行、测试 25/25。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,929 行、测试 29/29。
 
 ## 已知限制
 

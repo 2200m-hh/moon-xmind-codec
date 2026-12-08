@@ -13,11 +13,12 @@ bash scripts/demo.sh
 
 | 时间 | 命令 | 预期输出 | 讲解要点 |
 |---|---|---|---|
-| 0:00–0:25 | `inspect fixtures/modern/real-app-fixture.xmind` | `format=content.json members=6 sheets=1 topics=6 depth=2` + digest | 这是 XMind 26.02 真实应用包；同时含占位 `content.xml`，程序仍正确识别为现代版 |
-| 0:25–1:05 | 对 4 个变体分别 `fingerprint` | 4 个输出完全相同 `e146142b...64b22` | DEFLATE/STORED、额外成员、键序反转都不影响逻辑内容指纹 |
-| 1:05–1:30 | `fingerprint fixtures/generated/minimal-changed.xmind` | `f7039b6f...87123` | 只改一个根主题标题，指纹就变；不是文件哈希 |
-| 1:30–2:00 | `check fixtures/legacy/demo.xmind` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` | 旧版 xmap 2.0 也能解析；关系也计数 |
-| 2:00–2:25 | `check fixtures/invalid/traversal.xmind` | `check: FAIL ... parent-directory segment`，`exit=1` | 路径逃逸被拒绝，错误可定位，退出码可用于 CI |
+| 0:00–0:20 | `inspect fixtures/modern/real-app-fixture.xmind` | `format=content.json members=6 sheets=1 topics=6 depth=2` + digest | 这是 XMind 26.02 真实应用包；同时含占位 `content.xml`，程序仍正确识别为现代版 |
+| 0:20–0:50 | 对 4 个变体分别 `fingerprint` | 4 个输出完全相同 `e146142b...64b22` | DEFLATE/STORED、额外成员、键序反转都不影响逻辑内容指纹 |
+| 0:50–1:10 | `fingerprint fixtures/generated/minimal-changed.xmind` | `f7039b6f...87123` | 只改一个根主题标题，指纹就变；不是文件哈希 |
+| 1:10–1:40 | `diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind` | `diff: 5 change(s)`；`- Payment`、`+ Refund`、`+ Q3`、notes、relationship | 指纹只说「变了」；diff 说「哪里变了」，这是从检测到定位的闭环 |
+| 1:40–2:05 | `check fixtures/legacy/demo.xmind` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` | 旧版 xmap 2.0 也能解析；关系也计数 |
+| 2:05–2:25 | `check fixtures/invalid/traversal.xmind` | `check: FAIL ... parent-directory segment`，`exit=1` | 路径逃逸被拒绝，错误可定位，退出码可用于 CI |
 | 2:25–2:55 | `markdown fixtures/generated/modern-relations.xmind` | `@relationship` / `@boundary` / `@summary` + `# LOSS:` | 往返不是「假装无损」；summary child、未知字段明确列为 loss |
 | 2:55–3:00 | 收束 | — | 「读得进、验得出、说得清边界」 |
 
@@ -37,6 +38,15 @@ moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-reordered
 moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-changed.xmind
 # f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123
 
+moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
+# diff: 5 change(s)
+# ~ topic Roadmap / Roadmap / Q2 notes: (none) -> [Q2 notes for the diff demo.]
+# - topic Roadmap / Roadmap / Q2 / Payment
+# + topic Roadmap / Roadmap / Q2 / Refund
+# + topic Roadmap / Roadmap / Q3
+# + relationship rel-q2-q3
+# exit=1
+
 moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
 # check: PASS format=content.xml sheets=2 topics=15 relationships=1
 
@@ -52,7 +62,7 @@ moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmi
 
 ## 录屏备用
 
-1. 提前跑 `bash scripts/demo.sh > docs/demo-output.txt`，把输出留档。
+1. 提前跑 `bash scripts/demo.sh > docs/demo-output.txt`，把输出留档（已含 `diff` 步骤）。
 2. 录屏只录终端 + 这份脚本，不依赖现场网络、不打开 XMind。
 3. 若现场 MoonBit 环境异常，直接播放录屏；不要现场重装工具链。
 

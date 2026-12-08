@@ -27,6 +27,11 @@ printf '%-52s ' "fixtures/generated/minimal-changed.xmind"
 $RUN fingerprint fixtures/generated/minimal-changed.xmind
 
 echo
+echo "== 3b. what changed? structural diff =="
+$RUN diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
+echo "exit=$?"
+
+echo
 echo "== 4. legacy content.xml parses and checks =="
 $RUN check fixtures/legacy/demo.xmind
 

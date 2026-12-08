@@ -10,6 +10,15 @@ fixtures/generated/minimal-reordered.xmind           e146142bf5c03df7a5e814ba48d
 == 3. change one title: fingerprint must change ==
 fixtures/generated/minimal-changed.xmind             f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123
 
+== 3b. what changed? structural diff ==
+diff: 5 change(s)
+~ topic Roadmap / Roadmap / Q2 notes: (none) -> [Q2 notes for the diff demo.]
+- topic Roadmap / Roadmap / Q2 / Payment
++ topic Roadmap / Roadmap / Q2 / Refund
++ topic Roadmap / Roadmap / Q3
++ relationship rel-q2-q3
+exit=1
+
 == 4. legacy content.xml parses and checks ==
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
 

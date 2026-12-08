@@ -12,11 +12,11 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 8 个 | `scripts/stats.py` |
-| 原始非测试行 | 1,906 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **1,598** | `scripts/stats.py` |
-| 测试 | **25/25 通过** | `moon test --target js --deny-warn` |
+| 原始非测试行 | 2,283 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **1,929** | `scripts/stats.py` |
+| 测试 | **29/29 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
-| 派生变体 | 7 个 | `fixtures/generated/` |
+| 派生变体 | 8 个 | `fixtures/generated/` |
 | CI | 多次成功（例：run 47996389311） | GitHub Actions |
 
 ## 2. 声明 → 代码 → 测试 → 命令
@@ -30,7 +30,8 @@
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点 |
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入，测试计数 25 |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入，测试计数 29 |
+| diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt::diff reports added removed notes and relationship` | `diff: 5 change(s)`；`+` / `-` / `~` 输出 |
 | Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
 | 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode） | 4 个现代样本与 Python 参考逐字节一致 |
@@ -50,6 +51,13 @@ path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79
 
 $ moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
+
+$ moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
+diff: 5 change(s)
+- topic Roadmap / Roadmap / Q2 / Payment
++ topic Roadmap / Roadmap / Q2 / Refund
++ topic Roadmap / Roadmap / Q3
+exit=1
 
 $ moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
 check: FAIL ... unsafe member ../evil.txt: parent-directory segment

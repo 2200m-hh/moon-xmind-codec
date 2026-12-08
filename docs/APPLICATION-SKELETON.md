@@ -19,7 +19,8 @@
 
 - 解析现代 `content.json` 与旧版 `content.xml`，统一到 Sheet/Topic 模型；保留未知 JSON 字段。
 - 对逻辑文档做 RFC 8785 风格规范化 + SHA-256；与 ZIP 压缩、成员集合、JSON 键序解耦。
-- 提供 `inspect` / `fingerprint` / `check` / `markdown` CLI，以及 ZIP 路径安全拒绝策略。
+- 提供 `inspect` / `fingerprint` / `check` / `markdown` / `diff` CLI，以及 ZIP 路径安全拒绝策略。
+- `diff` 补上「检测到变化之后，具体哪里变了」：新增/删除主题、标题/备注/标签/标记/关系变化。
 
 ### 4. 差异点（3 条，每条带证据）
 
@@ -32,8 +33,8 @@
 
 ### 5. 验证（数字统一从这里取）
 
-- 有效非测试源码：**1,598 行**（`scripts/stats.py`，去空行/注释，不含测试）。
-- 测试：**25/25**（`moon test --target js --deny-warn`）。
+- 有效非测试源码：**1,929 行**（`scripts/stats.py`，去空行/注释，不含测试）。
+- 测试：**29/29**（`moon test --target js --deny-warn`）。
 - CI：GitHub Actions 全部步骤通过（run 47994649564、47994821830）。
 - 样本：5 个真实/夹具 + 7 个派生变体；来源/许可证/SHA-256 见 `fixtures/README.md`。
 

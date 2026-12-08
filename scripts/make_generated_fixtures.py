@@ -82,6 +82,52 @@ def main() -> None:
     ) as archive:
         _write_member(archive, "content.json", changed)
 
+    diff_data = [
+        {
+            "id": "sheet-roadmap",
+            "title": "Roadmap",
+            "rootTopic": {
+                "id": "topic-root",
+                "title": "Roadmap",
+                "children": {
+                    "attached": [
+                        {
+                            "id": "topic-q2",
+                            "title": "Q2",
+                            "notes": {
+                                "plain": {"content": "Q2 notes for the diff demo."}
+                            },
+                            "children": {
+                                "attached": [
+                                    {"id": "topic-refund", "title": "Refund"}
+                                ]
+                            },
+                        },
+                        {"id": "topic-q3", "title": "Q3"},
+                    ]
+                },
+            },
+            "relationships": [
+                {
+                    "id": "rel-q2-q3",
+                    "end1Id": "topic-q2",
+                    "end2Id": "topic-q3",
+                    "title": "Q2 to Q3",
+                }
+            ],
+        }
+    ]
+    diff_json = json.dumps(
+        diff_data, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    with zipfile.ZipFile(
+        OUT / "minimal-diff.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", diff_json)
+
     relations = [
         {
             "id": "sheet-relations",

@@ -13,12 +13,13 @@
 | 真实现代包可读 | XMind 26.02 应用包；1 sheet / 6 topic / depth 2 | `inspect fixtures/modern/real-app-fixture.xmind` |
 | 同内容不同 ZIP 指纹相同 | DEFLATE / STORED / 加成员 / 键序反转 → 同一 `e146142b...64b22` | `scripts/demo.sh` 第 2 段 |
 | 改一个标题指纹变化 | `f7039b6f...87123` | `scripts/demo.sh` 第 3 段 |
+| 结构差异可定位 | `diff: 5 change(s)`：删除 Payment，新增 Refund/Q3，notes 与 relationship 变化 | `diff_test.mbt`；`scripts/demo.sh` 第 3b 段 |
 | 旧版 XML 可结构化解析 | 2 sheet / 15 topic / depth 4 / 1 relationship | `check fixtures/legacy/demo.xmind` |
 | ZIP 路径逃逸被拒绝 | `parent-directory segment`，exit 1 | `check fixtures/invalid/traversal.xmind` |
 | 关系/边界/概要可解析 | 6 topic / 1 relationship / 1 boundary / 1 summary | `modern-relations.xmind` |
 | Markdown 往返有明确丢失项 | 4 条 round-trip 测试 + `# LOSS:` 输出 | `markdown_test.mbt` |
-| 测试 | 25/25 | `moon test --target js --deny-warn` |
-| 有效非测试源码 | 1,598 行（原始 1,906） | `python scripts/stats.py` |
+| 测试 | 29/29 | `moon test --target js --deny-warn` |
+| 有效非测试源码 | 1,929 行（原始 2,283） | `python scripts/stats.py` |
 | CI | GitHub Actions 全部步骤 success | run 47995894712 / 47995684828 |
 
 ## 3. 可以安全写的句子

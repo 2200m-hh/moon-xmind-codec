@@ -13,6 +13,7 @@
 | `modern-relations.xmind` | 本项目手写合成样本 | `content.json` | PASS：1 sheet / 6 topic / 1 relationship | PASS | PASS（有 loss） | PASS | relationships、boundaries、summaries、summary children |
 | `demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS：2 sheet / 15 topic / depth 4 / 1 relationship | PASS | PASS（有 loss） | **未实现** | sheet、topic、attached/detached、labels、notes、markers、relationships |
 | `minimal-deflate-9.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
+| `minimal-diff.xmind` | 由 `minimal.xmind` 修改：删 Payment、加 Refund/Q3、加 note/relationship | `content.json` | PASS | PASS | PASS | PASS | `diff` 输出 5 处变化；用于演示「变化在哪」 |
 | `invalid/traversal.xmind` | 手工恶意样本 | `content.json` + `../evil.txt` | 拒绝 | **FAIL（设计如此）** | 拒绝 | 拒绝 | 路径逃逸拒绝 |
 
 ## 2. 能力边界
@@ -25,6 +26,7 @@
 - 现代版内容指纹：RFC 8785 风格 canonical JSON + SHA-256；与 ZIP 字节、成员集合、JSON 键序解耦。
 - ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小。
 - Markdown 导出/导入：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出打印 `# LOSS:`。
+- `diff`：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
 
 ### 未支持 / 未验证
 
@@ -44,6 +46,7 @@ moon test --target js --deny-warn
 moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
 moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
+moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
 moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
 ```
 

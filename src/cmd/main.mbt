@@ -3,7 +3,25 @@ fn usage_and_exit() -> Unit {
   println(
     "usage: moon-xmind-codec <inspect|fingerprint|check|markdown> <file.xmind>",
   )
+  println("       moon-xmind-codec diff <left.xmind> <right.xmind>")
   @env.exit(2)
+}
+
+///|
+fn is_command(value : String) -> Bool {
+  if value == "inspect" {
+    true
+  } else if value == "fingerprint" {
+    true
+  } else if value == "check" {
+    true
+  } else if value == "markdown" {
+    true
+  } else if value == "diff" {
+    true
+  } else {
+    false
+  }
 }
 
 ///|
@@ -13,11 +31,49 @@ fn main {
     usage_and_exit()
     return
   }
-  let path = args[args.length() - 1]
-  let command = if args.length() >= 3 {
-    args[args.length() - 2]
+  let mut command = "inspect"
+  let mut command_index = -1
+  for i = 0; i < args.length(); i = i + 1 {
+    if is_command(args[i]) {
+      command = args[i]
+      command_index = i
+      break
+    }
+  }
+  if command == "diff" {
+    if command_index < 0 || args.length() < command_index + 3 {
+      usage_and_exit()
+      return
+    }
+    let left_path = args[command_index + 1]
+    let right_path = args[command_index + 2]
+    let left = match @xmind.load_document(@fs.read_file_to_bytes(left_path)) {
+      Ok(document) => document
+      Err(message) => {
+        println("error: " + left_path + ": " + message)
+        @env.exit(1)
+        return
+      }
+    }
+    let right = match @xmind.load_document(@fs.read_file_to_bytes(right_path)) {
+      Ok(document) => document
+      Err(message) => {
+        println("error: " + right_path + ": " + message)
+        @env.exit(1)
+        return
+      }
+    }
+    let report = @xmind.diff_documents(left, right)
+    println(report.to_string())
+    if report.count() > 0 {
+      @env.exit(1)
+    }
+    return
+  }
+  let path = if command_index >= 0 && args.length() > command_index + 1 {
+    args[command_index + 1]
   } else {
-    "inspect"
+    args[args.length() - 1]
   }
   let bytes = @fs.read_file_to_bytes(path)
   match command {

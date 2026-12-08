@@ -23,9 +23,9 @@
 |---|---|---|
 | `json-jcs@0.1.0` 与当前编译器不兼容 | P0 实际编译失败，不是文档判断 | 移除依赖，改为 core JSON + 自写 JCS + `gmlewis/sha256@0.18.3` |
 | CI 三次失败：runner 找不到依赖 | 看 GitHub Actions 日志，`moon check` 报 registry 依赖不存在 | 在 CI 加 `moon update`；run 47994649564 起全绿 |
-| 文档行数写成 1,535/1,843 | `moon fmt` 后重算发现漂移 | 改为 1,598 有效 / 1,906 原始；新增 `scripts/stats.py` 单一来源 |
+| 文档行数写成 1,535/1,843 | `moon fmt` 后重算发现漂移 | 改为 1,929 有效 / 2,283 原始；新增 `scripts/stats.py` 单一来源 |
 | 早期 Markdown 导出空 `@href:` 行 | 实际运行 `markdown` 看到 | 模型把空字符串视为 `None`，去掉噪声 |
-| 早期 Markdown 导入不识别缩进子节点 | 4 个 round-trip 测试失败 | 解析前 `trim_start`，区分缩进与内容；25/25 通过 |
+| 早期 Markdown 导入不识别缩进子节点 | 4 个 round-trip 测试失败 | 解析前 `trim_start`，区分缩进与内容；29/29 通过 |
 
 ## 4. 如何证明「理解并负责」
 

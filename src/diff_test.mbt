@@ -1,0 +1,37 @@
+///|
+test "diff identical document" {
+  let document = document_fixture("fixtures/modern/minimal.xmind")
+  let report = @moon-xmind-codec.diff_documents(document, document)
+  assert_eq(report.count(), 0)
+  assert_eq(report.to_string(), "diff: identical")
+}
+
+///|
+test "diff reports title change" {
+  let left = document_fixture("fixtures/modern/minimal.xmind")
+  let right = document_fixture("fixtures/generated/minimal-changed.xmind")
+  let report = @moon-xmind-codec.diff_documents(left, right)
+  assert_eq(report.count(), 1)
+  assert_true(report.to_string().contains("title: Roadmap -> Roadmap Changed"))
+}
+
+///|
+test "diff reports added removed notes and relationship" {
+  let left = document_fixture("fixtures/modern/minimal.xmind")
+  let right = document_fixture("fixtures/generated/minimal-diff.xmind")
+  let report = @moon-xmind-codec.diff_documents(left, right)
+  let text = report.to_string()
+  assert_eq(report.count(), 5)
+  assert_true(text.contains("- topic Roadmap / Roadmap / Q2 / Payment"))
+  assert_true(text.contains("+ topic Roadmap / Roadmap / Q2 / Refund"))
+  assert_true(text.contains("+ topic Roadmap / Roadmap / Q3"))
+  assert_true(text.contains("notes: (none) -> [Q2 notes for the diff demo.]"))
+  assert_true(text.contains("+ relationship rel-q2-q3"))
+}
+
+///|
+test "diff legacy document against itself" {
+  let document = document_fixture("fixtures/legacy/demo.xmind")
+  let report = @moon-xmind-codec.diff_documents(document, document)
+  assert_eq(report.count(), 0)
+}

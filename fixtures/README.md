@@ -31,6 +31,7 @@
 | `generated/minimal-reordered.xmind` | DEFLATE level 9 + 反转 JSON 键序 | 证明对象键序不影响指纹 | `0564d11842347a624484531708b6b5e416734b08a8e950d32501e4fb8171d9b6` |
 | `generated/minimal-changed.xmind` | DEFLATE level 9 + 改标题 | 证明内容变化会改变指纹 | `c411266f5988f0c0495ccc7fb7b0176811f706cada9d31bc5fd512899f559a7b` |
 | `generated/modern-relations.xmind` | 手写现代 JSON + 固定时间戳 | 测试 relationships / boundaries / summaries / summary children 解析与 Markdown 往返 | `1d6bf216be879dbe6d8613bd2b86144b409be41f0aa1f2582403d71f890a7c0e` |
+| `generated/minimal-diff.xmind` | 由 minimal 修改：删 Payment、加 Refund/Q3、加 note/relationship | 测试 `diff` 的新增/删除/字段变化 | `22db0e9da251a36080eb29023dae6f9ca1e3934987eea6a35cc8b73117b780e7` |
 
 ## 无效样本（`invalid/`）
 

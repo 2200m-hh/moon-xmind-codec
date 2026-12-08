@@ -6,9 +6,9 @@
 
 - [x] `moon check --deny-warn`
 - [x] `moon fmt --check`
-- [x] `moon test --target js --deny-warn`（25/25）
+- [x] `moon test --target js --deny-warn`（29/29）
 - [x] `git diff --check`
-- [x] `python scripts/stats.py`（1,906 / 1,598）
+- [x] `python scripts/stats.py`（2,283 / 1,929）
 - [x] `python scripts/check_links.py`
 - [x] `bash scripts/demo.sh` 可离线跑通
 - [x] GitHub Actions 最新 run success
@@ -41,7 +41,7 @@ git status --porcelain
 
 - `git status` 干净；
 - HEAD 与 `origin/main` 一致；
-- README/正文/证据索引三处数字一致（25、1,598、1,906）；
+- README/正文/证据索引三处数字一致（25、1,929、2,283）；
 - 不出现「首个/唯一/全版本兼容/保证获奖」。
 
 ## 4. 明确不做的
