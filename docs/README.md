@@ -1,0 +1,21 @@
+# 项目材料索引
+
+| 文档 | 用途 |
+|---|---|
+| [`COMPATIBILITY.md`](COMPATIBILITY.md) | 样本级兼容矩阵、已支持/未支持/未验证边界 |
+| [`EVIDENCE.md`](EVIDENCE.md) | 每条声明 → 代码 → 测试 → 命令；数字与 CI 记录 |
+| [`DEMO.md`](DEMO.md) | 三分钟演示脚本、预期输出、离线备用方案 |
+| [`APPLICATION-SKELETON.md`](APPLICATION-SKELETON.md) | 一页申报正文骨架（**非正文，需本人改写**） |
+| [`QA.md`](QA.md) | 12 个高频追问与证据锚点 |
+
+## 快速核对
+
+```bash
+python3 scripts/stats.py
+moon test --target js --deny-warn
+bash scripts/demo.sh
+```
+
+- 当前有效非测试源码：**1,598 行**（去空行/注释，不含测试）。
+- 测试：**25/25**。
+- 代码证据提交：`24ba227`；当前 `main` 含文档/CI 提交。

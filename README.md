@@ -57,17 +57,28 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 
 恶意样本 `fixtures/invalid/traversal.xmind` 的 `check` 会以非零退出并提示 `parent-directory segment`。
 
+一键离线演示：`bash scripts/demo.sh`；输出留档见 `docs/demo-output.txt`。
+
 ## 已验证事实（2026-12-08）
 
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
 - `moon test --target js`：25/25 通过。
-- 当前非测试源码 1,843 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,535 行**（2026-12-08）。
+- 当前非测试源码 1,906 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,598 行**（2026-12-08）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
 - 真实现代样本 `real-app-fixture.xmind` 含 `content.json` + 占位 `content.xml` + `metadata.json` + `manifest.json` + 缩略图，`metadata.json` 记录 creator `Vana 26.02.04171`；旧版 `demo.xmind` 只含 `content.xml`、`styles.xml`、`comments.xml`，`content.xml` 为 xmap 2.0。
+
+## 材料
+
+- [兼容矩阵](docs/COMPATIBILITY.md)：样本级支持/未支持/未验证边界。
+- [证据索引](docs/EVIDENCE.md)：每条声明 → 代码 → 测试 → 命令。
+- [三分钟演示](docs/DEMO.md)：离线脚本、预期输出、备用录屏。
+- [一页申报骨架](docs/APPLICATION-SKELETON.md)：**不是正文，需本人改写**。
+- [答辩 Q&A](docs/QA.md)：12 个追问与证据锚点。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,598 行、测试 25/25。
 
 ## 已知限制
 

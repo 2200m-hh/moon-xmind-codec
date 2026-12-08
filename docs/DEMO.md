@@ -1,0 +1,63 @@
+# 三分钟演示脚本
+
+**目标**：让评审在 3 分钟内看到「字节变了但内容没变」「内容变了」「危险包被拒绝」「旧版能读」「往返有边界」。
+
+**前置**：仓库已 clone；MoonBit 工具链可用；全程离线，不依赖 XMind 安装或网络。
+
+```bash
+cd moon-xmind-codec
+bash scripts/demo.sh
+```
+
+## 时间轴
+
+| 时间 | 命令 | 预期输出 | 讲解要点 |
+|---|---|---|---|
+| 0:00–0:25 | `inspect fixtures/modern/real-app-fixture.xmind` | `format=content.json members=6 sheets=1 topics=6 depth=2` + digest | 这是 XMind 26.02 真实应用包；同时含占位 `content.xml`，程序仍正确识别为现代版 |
+| 0:25–1:05 | 对 4 个变体分别 `fingerprint` | 4 个输出完全相同 `e146142b...64b22` | DEFLATE/STORED、额外成员、键序反转都不影响逻辑内容指纹 |
+| 1:05–1:30 | `fingerprint fixtures/generated/minimal-changed.xmind` | `f7039b6f...87123` | 只改一个根主题标题，指纹就变；不是文件哈希 |
+| 1:30–2:00 | `check fixtures/legacy/demo.xmind` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` | 旧版 xmap 2.0 也能解析；关系也计数 |
+| 2:00–2:25 | `check fixtures/invalid/traversal.xmind` | `check: FAIL ... parent-directory segment`，`exit=1` | 路径逃逸被拒绝，错误可定位，退出码可用于 CI |
+| 2:25–2:55 | `markdown fixtures/generated/modern-relations.xmind` | `@relationship` / `@boundary` / `@summary` + `# LOSS:` | 往返不是「假装无损」；summary child、未知字段明确列为 loss |
+| 2:55–3:00 | 收束 | — | 「读得进、验得出、说得清边界」 |
+
+## 逐条命令与输出
+
+```bash
+moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
+# path=... format=content.json members=6 sheets=1 topics=6 depth=2
+# digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
+
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-deflate-9.xmind
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-stored.xmind
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-extra-member.xmind
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-reordered.xmind
+# 4 次都是 e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22
+
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-changed.xmind
+# f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123
+
+moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
+# check: PASS format=content.xml sheets=2 topics=15 relationships=1
+
+moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
+# check: FAIL ... unsafe member ../evil.txt: parent-directory segment
+# exit=1
+
+moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
+# # Relations ... @relationship ... @boundary ... @summary ...
+# # LOSS: unknown JSON fields ...
+# # LOSS: summary child topics ...
+```
+
+## 录屏备用
+
+1. 提前跑 `bash scripts/demo.sh > docs/demo-output.txt`，把输出留档。
+2. 录屏只录终端 + 这份脚本，不依赖现场网络、不打开 XMind。
+3. 若现场 MoonBit 环境异常，直接播放录屏；不要现场重装工具链。
+
+## 不要说的话
+
+- 不说「首个」「唯一」「全版本兼容」「官方支持」。
+- 不说「完全无损往返」；直接展示 `# LOSS:`。
+- 不把 readme 念一遍；每一屏只讲一个对比。

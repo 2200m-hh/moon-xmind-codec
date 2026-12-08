@@ -1,0 +1,60 @@
+# 兼容矩阵
+
+**快照日期**：2026-12-08
+**范围**：只覆盖本仓库 `fixtures/` 中列出的样本与派生变体。未列出的 XMind 版本/工具输出**不等于不支持**，但也没有验证过；本项目不宣称「全版本兼容」。
+
+## 1. 样本级矩阵
+
+| 样本 | 来源/性质 | 格式 | `inspect` | `check` | `markdown` | `fingerprint` | 已验证字段 |
+|---|---|---|---|---|---|---|---|
+| `real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS：1 sheet / 6 topic / depth 2 | PASS | PASS（有 loss） | PASS | 根主题、5 个子主题、sheet 标题 |
+| `metadata.xmind` | 同上，MIT 夹具 | `content.json` | PASS：1 sheet / 3 topic | PASS | PASS | PASS | notes、labels、markers、href |
+| `multiple-sheets.xmind` | 同上，MIT 夹具 | `content.json` | PASS：2 sheet / 4 topic | PASS | PASS | PASS | 多 sheet、sheet 标题 |
+| `modern-relations.xmind` | 本项目手写合成样本 | `content.json` | PASS：1 sheet / 6 topic / 1 relationship | PASS | PASS（有 loss） | PASS | relationships、boundaries、summaries、summary children |
+| `demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS：2 sheet / 15 topic / depth 4 / 1 relationship | PASS | PASS（有 loss） | **未实现** | sheet、topic、attached/detached、labels、notes、markers、relationships |
+| `minimal-deflate-9.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
+| `invalid/traversal.xmind` | 手工恶意样本 | `content.json` + `../evil.txt` | 拒绝 | **FAIL（设计如此）** | 拒绝 | 拒绝 | 路径逃逸拒绝 |
+
+## 2. 能力边界
+
+### 已支持
+
+- 现代 `content.json`：sheet 数组、`rootTopic`、`children.attached` / `detached` / `summary`、notes、labels、markers、href、boundaries、summaries、sheet-level relationships。
+- 旧版 `content.xml`：sheet、topic、attached/detached、labels、notes、markers、relationships；统一投影到同一 `Topic` 模型。
+- 格式识别：`content.json` 优先于 `content.xml`；两者并存时不会误判为旧版。
+- 现代版内容指纹：RFC 8785 风格 canonical JSON + SHA-256；与 ZIP 字节、成员集合、JSON 键序解耦。
+- ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小。
+- Markdown 导出/导入：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出打印 `# LOSS:`。
+
+### 未支持 / 未验证
+
+- 旧版 `content.xml` 的内容指纹：`fingerprint` 明确报未实现，不静默返回错误结果。
+- `styles.xml`、`comments.xml`、现代 `theme` / `extensions` 的语义保留：模型保留原始 JSON，但 Markdown 导出不保留。
+- Markdown 对 summary child topics、嵌套 detached topics 的完整往返：导出以 loss 披露。
+- 数字格式化的全部 ECMAScript `ToString` 边界（如 `1e21`、`-0` 的极端形态）。
+- ZIP 原始中央目录的重复名检测：当前 ZIP 库用 Map 去重，重复名可能在解析层被合并。
+- ZIP64、加密 ZIP、非 UTF-8 文件名、超大文件、损坏 ZIP 的系统性模糊测试。
+- XMind 2020/2021/2022/2023 等其他版本、其他工具生成的包。
+
+## 3. 复现命令
+
+```bash
+moon check --deny-warn
+moon test --target js --deny-warn
+moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
+moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
+moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
+moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
+```
+
+预期关键输出：
+
+```text
+format=content.json members=6 sheets=1 topics=6 depth=2
+check: PASS format=content.xml sheets=2 topics=15 relationships=1
+check: FAIL ... unsafe member ../evil.txt: parent-directory segment
+```
+
+## 4. 结论
+
+这是一个**有明确边界的格式工具**，不是「全版本 XMind 兼容层」。评审可以按上表逐项复核；未验证的部分已主动列出，不用「支持 XMind」这种笼统表述。

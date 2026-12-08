@@ -1,0 +1,38 @@
+== 1. inspect a real XMind 26.02 package ==
+path=fixtures/modern/real-app-fixture.xmind format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
+
+== 2. same content, different ZIP packaging: fingerprint must match ==
+fixtures/generated/minimal-deflate-9.xmind           e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22
+fixtures/generated/minimal-stored.xmind              e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22
+fixtures/generated/minimal-extra-member.xmind        e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22
+fixtures/generated/minimal-reordered.xmind           e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22
+
+== 3. change one title: fingerprint must change ==
+fixtures/generated/minimal-changed.xmind             f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123
+
+== 4. legacy content.xml parses and checks ==
+check: PASS format=content.xml sheets=2 topics=15 relationships=1
+
+== 5. path traversal is rejected (expected non-zero exit) ==
+check: FAIL Failure(src/zip_core.mbt:116:5-116:32@2200m-hh/moon-xmind-codec FAILED: unsafe member ../evil.txt: parent-directory segment)
+exit=1
+
+== 6. Markdown export with explicit loss report ==
+# Relations
+@id: sheet-relations
+@relationship: rel1 | a | b | A to B
+- Root
+  @id: root
+  - A
+    @id: a
+    @boundary: b1 | Group A | (0,1)
+    @summary: sm1 | (0,1) | sum1
+    - A1
+      @id: a1
+    - A2
+      @id: a2
+  - B
+    @id: b
+
+# LOSS: unknown JSON fields (theme, extensions, style, etc.) are not represented
+# LOSS: summary child topics are not represented in Markdown

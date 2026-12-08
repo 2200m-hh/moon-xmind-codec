@@ -1,0 +1,78 @@
+# 证据索引
+
+**仓库**：https://github.com/2200m-hh/moon-xmind-codec
+**分支**：`main`
+**代码证据提交**：`24ba227`（W2 代码）；`50c7c7d` 为当前 main 的文档/CI 徽章提交。
+**快照时间**：2026-12-08
+
+> 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
+
+## 1. 数字
+
+| 指标 | 值 | 生成方式 |
+|---|---:|---|
+| 非测试源文件 | 8 个 | `scripts/stats.py` |
+| 原始非测试行 | 1,906 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **1,598** | `scripts/stats.py` |
+| 测试 | **25/25 通过** | `moon test --target js --deny-warn` |
+| 真实/夹具样本 | 5 个 | `fixtures/README.md` |
+| 派生变体 | 7 个 | `fixtures/generated/` |
+| CI | 2 次成功运行 | GitHub Actions |
+
+## 2. 声明 → 代码 → 测试 → 命令
+
+| 声明 | 代码 | 测试 | 命令/输出 |
+|---|---|---|---|
+| 识别现代 `content.json` 与旧版 `content.xml`；JSON 优先 | `src/archive.mbt` | `archive_test.mbt::modern package is detected as content.json`；`::legacy package is detected as content.xml` | `inspect` 输出 `format=content.json` / `format=content.xml` |
+| 同内容不同 ZIP 打包/成员/键序 → 同一指纹 | `src/canonical.mbt`、`src/archive.mbt` | `archive_test.mbt::fingerprint is invariant across zip compression levels`；`::fingerprint ignores zip metadata and JSON key order` | 4 个变体均输出 `e146142b...64b22` |
+| 内容改一个标题 → 指纹变化 | `src/canonical.mbt` | `archive_test.mbt::fingerprint changes when title changes` | `minimal-changed` 输出 `f7039b6f...87123` |
+| 拒绝 `../` 路径逃逸 | `src/zip_core.mbt` | `model_test.mbt::reject parent-directory member` | `check: FAIL ... parent-directory segment`，exit 1 |
+| 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点 |
+| 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
+| 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入，测试计数 25 |
+| Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
+| 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
+| 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode） | 4 个现代样本与 Python 参考逐字节一致 |
+| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 47994649564、run 47994821830 |
+
+## 3. 关键命令输出
+
+```text
+$ moon test --target js --deny-warn
+Total tests: 25, passed: 25, failed: 0.
+
+$ python3 scripts/stats.py
+TOTAL   1906    1598
+
+$ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
+path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79...955f66
+
+$ moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
+check: PASS format=content.xml sheets=2 topics=15 relationships=1
+
+$ moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
+check: FAIL ... unsafe member ../evil.txt: parent-directory segment
+exit=1
+```
+
+## 4. 样本来源
+
+来源、提交号、许可证、SHA-256 与成员结构见 [`fixtures/README.md`](../fixtures/README.md).
+
+- 现代真实包：`ivan-94/xmind-cli`，commit `62deb0f9c091864c5045e4f856fd4e11e9537e5f`，MIT。
+- 旧版真实包：`zhuifengshen/xmind`，commit `be2966776f2a7262b6a9960682380571a2e91ccf`，MIT。
+- `modern-relations.xmind` 为本项目手写合成样本，不含第三方版权内容。
+
+## 5. CI 记录
+
+- run 47994649564（`ab49b23`）：`Sync Mooncakes registry` / `Check` / `Format` / `Test` / `Diff hygiene` 全部 success。
+- run 47994821830（`50c7c7d`）：全部 success。
+- 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
+
+## 6. 不构成证据的内容
+
+- 没有用户采用数据、下载量、商业客户；本项目不虚构。
+- 没有「全版本兼容」结论；兼容矩阵只覆盖列出的样本。
+- 旧版 XML 指纹尚未实现；`fingerprint` 对 XML 会明确报错。
+- 没有性能基准；当前不声称吞吐/内存优势。
