@@ -42,13 +42,45 @@ fn has_member(archive : @zip.Archive, name : String) -> Bool {
 }
 
 ///|
+/// Decompress a member using a dynamically growing buffer and enforce the
+/// real byte budget, then verify the CRC-32 stored in the ZIP header.
+///
+/// The bundled zip library allocates its Inflate buffer from the *declared*
+/// uncompressed size with `fixed=true`. A crafted archive can declare a tiny
+/// size while carrying a huge deflate stream; that makes the library abort
+/// with an uncaught panic instead of a validation error. Decompressing into a
+/// dynamic buffer removes the dependency on the declaration: we check the
+/// actual output length and the actual checksum ourselves.
+fn read_member_bytes(file : @member.File, name : String) -> Bytes raise {
+  let raw = file.compressed_bytes_to_bytes()
+  let data = match file.compression() {
+    Stored => raw
+    Deflate => @deflate.inflate(raw[:])
+    _ => fail("unsupported compression for member: " + name)
+  }
+  let size = data.length()
+  if size > max_single_uncompressed {
+    fail(
+      "member \{name} expands to \{size} bytes, exceeding limit \{max_single_uncompressed}",
+    )
+  }
+  let found = @crc32.bytes_crc32(data[:])
+  if found != file.decompressed_crc32() {
+    fail(
+      "CRC-32 mismatch for member \{name}: expected \{file.decompressed_crc32()}, found \{found}",
+    )
+  }
+  data
+}
+
+///|
 fn read_member_text(archive : @zip.Archive, name : String) -> String raise {
   let entry = match archive.find(@fpath.Fpath(name)) {
     Some(m) => m
     None => fail("missing ZIP member: " + name)
   }
   match entry.kind() {
-    @member.File(file) => @utf8.decode(file.to_bytes())
+    @member.File(file) => @utf8.decode(read_member_bytes(file, name))
     @member.Dir => fail("ZIP member is a directory: " + name)
   }
 }

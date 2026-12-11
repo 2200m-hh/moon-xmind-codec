@@ -127,13 +127,35 @@ fn diff_topic_children(
   section : String,
   lines : Array[String],
 ) -> Unit {
+  // Disambiguate repeated keys by occurrence index. `diff_key` reduces an
+  // identified topic to "id:<id>", so two topics sharing an id would
+  // otherwise collide in the map: the last one overwrites the first and the
+  // boolean "matched" set cannot tell two left topics apart. Indexing each
+  // occurrence keeps alignment stable by document order.
   let right_map : Map[String, Topic] = Map([])
+  let right_keys : Array[String] = []
+  let right_seen : Map[String, Int32] = Map([])
   for topic in right {
-    right_map.set(topic_key(topic), topic)
+    let base = topic_key(topic)
+    let index = match right_seen.get(base) {
+      Some(n) => n
+      None => 0
+    }
+    right_seen.set(base, index + 1)
+    let key = base + "#" + index.to_string()
+    right_map.set(key, topic)
+    right_keys.push(key)
   }
   let matched : Map[String, Bool] = Map([])
+  let left_seen : Map[String, Int32] = Map([])
   for topic in left {
-    let key = topic_key(topic)
+    let base = topic_key(topic)
+    let index = match left_seen.get(base) {
+      Some(n) => n
+      None => 0
+    }
+    left_seen.set(base, index + 1)
+    let key = base + "#" + index.to_string()
     let path = join_path(parent_path, display_title(topic))
     match right_map.get(key) {
       Some(other) => {
@@ -143,8 +165,9 @@ fn diff_topic_children(
       None => emit_change(lines, "- topic \{path}\{section}")
     }
   }
-  for topic in right {
-    if !matched.contains(topic_key(topic)) {
+  for index = 0; index < right.length(); index = index + 1 {
+    if !matched.contains(right_keys[index]) {
+      let topic = right[index]
       emit_change(
         lines,
         "+ topic \{join_path(parent_path, display_title(topic))}\{section}",

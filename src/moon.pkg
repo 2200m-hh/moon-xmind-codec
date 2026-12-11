@@ -2,6 +2,8 @@
 
 import {
   "bobzhang/zip",
+  "bobzhang/zip/deflate",
+  "bobzhang/zip/checksum/crc32",
   "bobzhang/zip/member",
   "bobzhang/zip/types/fpath",
   "moonbitlang/core/encoding/utf8",

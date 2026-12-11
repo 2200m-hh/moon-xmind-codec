@@ -35,3 +35,16 @@ test "diff legacy document against itself" {
   let report = @moon-xmind-codec.diff_documents(document, document)
   assert_eq(report.count(), 0)
 }
+
+///|
+/// Repeated topic ids are aligned by document order, so two topics sharing
+/// one id do not collapse into a single match.
+test "diff aligns duplicate ids by occurrence" {
+  let left = document_fixture("fixtures/generated/duplicate-id-left.xmind")
+  let same = @moon-xmind-codec.diff_documents(left, left)
+  assert_eq(same.count(), 0)
+  let right = document_fixture("fixtures/generated/duplicate-id-right.xmind")
+  let report = @moon-xmind-codec.diff_documents(left, right)
+  assert_eq(report.count(), 1)
+  assert_true(report.to_string().contains("~ topic S / R / B title: B -> C"))
+}
