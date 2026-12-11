@@ -3,7 +3,7 @@
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
 **分支**：`main`
 **代码证据提交**：`24ba227`（W2 代码）；`45a44a0` 为 W3 材料快照。最新提交以 GitHub 仓库为准。
-**快照时间**：2026-12-08
+**快照时间**：2026-12-11
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
 
@@ -12,11 +12,11 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 8 个 | `scripts/stats.py` |
-| 原始非测试行 | 2,283 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **1,929** | `scripts/stats.py` |
-| 测试 | **29/29 通过** | `moon test --target js --deny-warn` |
+| 原始非测试行 | 2,376 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **1,994** | `scripts/stats.py` |
+| 测试 | **33/33 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
-| 派生变体 | 8 个 | `fixtures/generated/` |
+| 派生变体 | 14 个 | `fixtures/generated/` |
 | CI | 多次成功（例：run 47996389311） | GitHub Actions |
 
 ## 2. 声明 → 代码 → 测试 → 命令
@@ -42,10 +42,10 @@
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 25, passed: 25, failed: 0.
+Total tests: 33, passed: 33, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   1906    1598
+TOTAL   2376    1994
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79...955f66

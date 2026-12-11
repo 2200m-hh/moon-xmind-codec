@@ -120,6 +120,33 @@ fn diff_field(
 }
 
 ///|
+/// Pair every element with an occurrence-indexed key. `diff_key` reduces an
+/// identified item to "id:<id>", so two items sharing an id would otherwise
+/// collide in a map: the last one overwrites the first and a boolean
+/// "matched" set cannot tell two left items apart. Appending the occurrence
+/// index keeps alignment stable by document order.
+fn[T] indexed_keys(
+  items : Array[T],
+  key_of : (T) -> String,
+) -> (Array[String], Map[String, T]) {
+  let keys : Array[String] = []
+  let table : Map[String, T] = Map([])
+  let seen : Map[String, Int32] = Map([])
+  for item in items {
+    let base = key_of(item)
+    let index = match seen.get(base) {
+      Some(n) => n
+      None => 0
+    }
+    seen.set(base, index + 1)
+    let key = base + "#" + index.to_string()
+    keys.push(key)
+    table.set(key, item)
+  }
+  (keys, table)
+}
+
+///|
 fn diff_topic_children(
   left : Array[Topic],
   right : Array[Topic],
@@ -127,35 +154,12 @@ fn diff_topic_children(
   section : String,
   lines : Array[String],
 ) -> Unit {
-  // Disambiguate repeated keys by occurrence index. `diff_key` reduces an
-  // identified topic to "id:<id>", so two topics sharing an id would
-  // otherwise collide in the map: the last one overwrites the first and the
-  // boolean "matched" set cannot tell two left topics apart. Indexing each
-  // occurrence keeps alignment stable by document order.
-  let right_map : Map[String, Topic] = Map([])
-  let right_keys : Array[String] = []
-  let right_seen : Map[String, Int32] = Map([])
-  for topic in right {
-    let base = topic_key(topic)
-    let index = match right_seen.get(base) {
-      Some(n) => n
-      None => 0
-    }
-    right_seen.set(base, index + 1)
-    let key = base + "#" + index.to_string()
-    right_map.set(key, topic)
-    right_keys.push(key)
-  }
+  let (right_keys, right_map) = indexed_keys(right, topic_key)
+  let (left_keys, _) = indexed_keys(left, topic_key)
   let matched : Map[String, Bool] = Map([])
-  let left_seen : Map[String, Int32] = Map([])
-  for topic in left {
-    let base = topic_key(topic)
-    let index = match left_seen.get(base) {
-      Some(n) => n
-      None => 0
-    }
-    left_seen.set(base, index + 1)
-    let key = base + "#" + index.to_string()
+  for index = 0; index < left.length(); index = index + 1 {
+    let topic = left[index]
+    let key = left_keys[index]
     let path = join_path(parent_path, display_title(topic))
     match right_map.get(key) {
       Some(other) => {
@@ -254,13 +258,14 @@ fn diff_relationships(
   right : Sheet,
   lines : Array[String],
 ) -> Unit {
-  let right_map : Map[String, Relationship] = Map([])
-  for relationship in right.relationships() {
-    right_map.set(relationship_key(relationship), relationship)
-  }
+  let left_relations = left.relationships()
+  let right_relations = right.relationships()
+  let (right_keys, right_map) = indexed_keys(right_relations, relationship_key)
+  let (left_keys, _) = indexed_keys(left_relations, relationship_key)
   let matched : Map[String, Bool] = Map([])
-  for relationship in left.relationships() {
-    let key = relationship_key(relationship)
+  for index = 0; index < left_relations.length(); index = index + 1 {
+    let relationship = left_relations[index]
+    let key = left_keys[index]
     let label = if relationship.id() == "" {
       relationship.title()
     } else {
@@ -291,8 +296,9 @@ fn diff_relationships(
       None => emit_change(lines, "- relationship \{label}")
     }
   }
-  for relationship in right.relationships() {
-    if !matched.contains(relationship_key(relationship)) {
+  for index = 0; index < right_relations.length(); index = index + 1 {
+    if !matched.contains(right_keys[index]) {
+      let relationship = right_relations[index]
       let label = if relationship.id() == "" {
         relationship.title()
       } else {
@@ -320,13 +326,12 @@ fn diff_sheet(left : Sheet, right : Sheet, lines : Array[String]) -> Unit {
 /// titles when an ID is absent). The result is deterministic for a given pair.
 pub fn diff_documents(left : Document, right : Document) -> DiffReport {
   let lines : Array[String] = []
-  let right_sheets : Map[String, Sheet] = Map([])
-  for sheet in right.sheets() {
-    right_sheets.set(sheet_key(sheet), sheet)
-  }
+  let (right_keys, right_sheets) = indexed_keys(right.sheets(), sheet_key)
+  let (left_keys, _) = indexed_keys(left.sheets(), sheet_key)
   let matched : Map[String, Bool] = Map([])
-  for sheet in left.sheets() {
-    let key = sheet_key(sheet)
+  for index = 0; index < left.sheets().length(); index = index + 1 {
+    let sheet = left.sheets()[index]
+    let key = left_keys[index]
     match right_sheets.get(key) {
       Some(other) => {
         matched.set(key, true)
@@ -335,9 +340,9 @@ pub fn diff_documents(left : Document, right : Document) -> DiffReport {
       None => emit_change(lines, "- sheet \{sheet.title()}")
     }
   }
-  for sheet in right.sheets() {
-    if !matched.contains(sheet_key(sheet)) {
-      emit_change(lines, "+ sheet \{sheet.title()}")
+  for index = 0; index < right.sheets().length(); index = index + 1 {
+    if !matched.contains(right_keys[index]) {
+      emit_change(lines, "+ sheet \{right.sheets()[index].title()}")
     }
   }
   { changes: lines, }

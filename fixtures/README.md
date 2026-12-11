@@ -20,7 +20,7 @@
 
 ## 派生变体（`generated/`）
 
-由 `fixtures/modern/minimal.xmind` 的 `content.json` 重新打包：
+由 `fixtures/modern/minimal.xmind` 的 `content.json` 重新打包；标为「手写 JSON」的变体为本项目合成的最小结构，不含第三方内容：
 
 | 文件 | 打包方式 | 用途 | SHA-256 |
 |---|---|---|---|
@@ -32,6 +32,12 @@
 | `generated/minimal-changed.xmind` | DEFLATE level 9 + 改标题 | 证明内容变化会改变指纹 | `c411266f5988f0c0495ccc7fb7b0176811f706cada9d31bc5fd512899f559a7b` |
 | `generated/modern-relations.xmind` | 手写现代 JSON + 固定时间戳 | 测试 relationships / boundaries / summaries / summary children 解析与 Markdown 往返 | `1d6bf216be879dbe6d8613bd2b86144b409be41f0aa1f2582403d71f890a7c0e` |
 | `generated/minimal-diff.xmind` | 由 minimal 修改：删 Payment、加 Refund/Q3、加 note/relationship | 测试 `diff` 的新增/删除/字段变化 | `22db0e9da251a36080eb29023dae6f9ca1e3934987eea6a35cc8b73117b780e7` |
+| `generated/duplicate-id-left.xmind` | 手写 JSON：同一父节点下两个 `id: dup` 的主题（A、B） | 重复主题 id 按出现顺序对齐（基准） | `9bd32b8525fa4d75b4a9567ef7228ccf2164291c4fd125065b515df3065199b3` |
+| `generated/duplicate-id-right.xmind` | 同上，第二个重复 id 主题改名为 C | 只应报出 1 处 `B -> C` | `8bf0f8398454dda1707aa5529d5520ed9b1a00c2714a7724012b86fd916f22d0` |
+| `generated/duplicate-sheet-left.xmind` | 手写 JSON：两个 `id: sheet-dup` 的画布 | 重复画布 id 按出现顺序对齐（基准） | `d0634fbc0811d17e2402754b22b006cb5a15f36eb8c12bd2cb4bc7ec4119acf1` |
+| `generated/duplicate-sheet-right.xmind` | 同上，第二个画布根主题改名 | 只应报出 1 处根主题标题变化 | `0e4d3ae98d18478708334e4285089458fef2d5701c2f4a2be30aa7b4988cd2c7` |
+| `generated/duplicate-rel-left.xmind` | 手写 JSON：同一画布内两个 `id: rel` 的关系 | 重复关系 id 按出现顺序对齐（基准） | `e3bcc2887f352cfb89c47105bfbaa07a7a8dfc424a1d123fc4f65cd8550ce4f0` |
+| `generated/duplicate-rel-right.xmind` | 同上，第二个关系改标题 | 只应报出 1 处关系标题变化 | `5e65de16c22038a653420e3278f452e477c5c16d43e11dfb4c54c6e274f92a8d` |
 
 ## 无效样本（`invalid/`）
 

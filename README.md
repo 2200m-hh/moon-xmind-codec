@@ -4,7 +4,7 @@
 
 MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段）。
 
-> 状态：W2。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验，对现代版生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。旧版指纹、完整样式/主题保留与更完整的兼容矩阵仍在开发中。当前代码不是可发布版本。
+> 状态：W2。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验（含按真实解压长度与 CRC-32 的体积限制），对现代版与旧版均生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。完整样式/主题保留与更完整的兼容矩阵仍在开发中。当前代码不是可发布版本。
 
 ## 为什么做
 
@@ -73,8 +73,8 @@ diff: 5 change(s)
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
-- `moon test --target js`：29/29 通过。
-- 当前非测试源码 2,283 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,929 行**（2026-12-08）。
+- `moon test --target js`：33/33 通过。
+- 当前非测试源码 2,376 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **1,994 行**（2026-12-11）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
@@ -92,14 +92,15 @@ diff: 5 change(s)
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,929 行、测试 29/29。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 1,994 行、测试 33/33。
 
 ## 已知限制
 
 - 数字规范化只覆盖整数与 MoonBit 最短 Double 表示；尚未完整实现 ECMAScript `ToString` 的全部边界（例如 `1e21`、`-0` 的极端形态）。
-- 旧版 `content.xml` 已结构化解析，但 `styles.xml`、`comments.xml`、旧版指纹尚未保留/实现。
+- 旧版 `content.xml` 已结构化解析并生成内容指纹，但 `styles.xml`、`comments.xml` 尚未保留。
 - Markdown 导出会丢失未知 JSON 字段、summary child topics、嵌套 detached topics；导出时以 `# LOSS:` 明确列出。
-- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；重复名依赖 ZIP 库的 Map 去重，未在原始中央目录层单独校验。
+- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；重复成员名依赖 ZIP 库的 Map 去重（实测同名成员只保留一个、不会报错），未在原始中央目录层单独校验。
+- 解压体积按**真实解出长度**与 CRC-32 校验，不采信头部声明值；但所依赖的解压库没有带输出上限的流式接口，篡改声明值的恶意包会先完整解压再被拒绝，其内存占用取决于真实大小（实测约 300 MB 的包 9 秒内返回错误、退出码 1）。
 - 兼容性结论基于有限样本，不声称覆盖所有 XMind 版本。
 
 ## 样本与许可证

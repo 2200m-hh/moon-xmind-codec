@@ -174,6 +174,71 @@ def main() -> None:
     ) as archive:
         _write_member(archive, "content.json", relations_json)
 
+    # Repeated ids: diff must align duplicates by document order. Each pair
+    # differs in exactly one field of the *second* duplicate.
+    def _dump(value) -> bytes:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+
+    def _write(name: str, payload: bytes) -> None:
+        with zipfile.ZipFile(
+            OUT / name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+        ) as archive:
+            _write_member(archive, "content.json", payload)
+
+    duplicate_topics = [
+        {
+            "id": "sheet-dup",
+            "title": "S",
+            "rootTopic": {
+                "id": "root",
+                "title": "R",
+                "children": {
+                    "attached": [
+                        {"id": "dup", "title": "A"},
+                        {"id": "dup", "title": "B"},
+                    ]
+                },
+            },
+        }
+    ]
+    _write("duplicate-id-left.xmind", _dump(duplicate_topics))
+    changed = json.loads(json.dumps(duplicate_topics))
+    changed[0]["rootTopic"]["children"]["attached"][1]["title"] = "C"
+    _write("duplicate-id-right.xmind", _dump(changed))
+
+    duplicate_sheets = [
+        {"id": "sheet-dup", "title": "First", "rootTopic": {"id": "r1", "title": "R1"}},
+        {"id": "sheet-dup", "title": "Second", "rootTopic": {"id": "r2", "title": "R2"}},
+    ]
+    _write("duplicate-sheet-left.xmind", _dump(duplicate_sheets))
+    changed = json.loads(json.dumps(duplicate_sheets))
+    changed[1]["rootTopic"]["title"] = "R2 changed"
+    _write("duplicate-sheet-right.xmind", _dump(changed))
+
+    duplicate_relations = [
+        {
+            "id": "sheet-rel",
+            "title": "R",
+            "rootTopic": {
+                "id": "root",
+                "title": "Root",
+                "children": {
+                    "attached": [{"id": "a", "title": "A"}, {"id": "b", "title": "B"}]
+                },
+            },
+            "relationships": [
+                {"id": "rel", "end1Id": "a", "end2Id": "b", "title": "first"},
+                {"id": "rel", "end1Id": "b", "end2Id": "a", "title": "second"},
+            ],
+        }
+    ]
+    _write("duplicate-rel-left.xmind", _dump(duplicate_relations))
+    changed = json.loads(json.dumps(duplicate_relations))
+    changed[0]["relationships"][1]["title"] = "second changed"
+    _write("duplicate-rel-right.xmind", _dump(changed))
+
     for path in sorted(OUT.glob("*.xmind")):
         print(f"{path.relative_to(ROOT)}\t{path.stat().st_size} bytes")
 

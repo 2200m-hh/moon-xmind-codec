@@ -48,3 +48,27 @@ test "diff aligns duplicate ids by occurrence" {
   assert_eq(report.count(), 1)
   assert_true(report.to_string().contains("~ topic S / R / B title: B -> C"))
 }
+
+///|
+test "diff aligns duplicate sheet ids by occurrence" {
+  let left = document_fixture("fixtures/generated/duplicate-sheet-left.xmind")
+  let right = document_fixture("fixtures/generated/duplicate-sheet-right.xmind")
+  let report = @moon-xmind-codec.diff_documents(left, right)
+  assert_eq(report.count(), 1)
+  assert_true(
+    report.to_string().contains("~ topic Second / R2 title: R2 -> R2 changed"),
+  )
+}
+
+///|
+test "diff aligns duplicate relationship ids by occurrence" {
+  let left = document_fixture("fixtures/generated/duplicate-rel-left.xmind")
+  let right = document_fixture("fixtures/generated/duplicate-rel-right.xmind")
+  let report = @moon-xmind-codec.diff_documents(left, right)
+  assert_eq(report.count(), 1)
+  assert_true(
+    report
+    .to_string()
+    .contains("~ relationship rel title: second -> second changed"),
+  )
+}

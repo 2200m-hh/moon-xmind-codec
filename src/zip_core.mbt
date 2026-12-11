@@ -56,8 +56,14 @@ fn entry_uncompressed_size(entry : @member.Member) -> Int32 {
 /// Check member names and resource limits before extracting anything.
 ///
 /// The policy rejects absolute paths, drive letters, backslashes, `..`
-/// segments, empty names, duplicate names, too many members, very large
-/// members and oversized total uncompressed content.
+/// segments, empty names, too many members, very large members and oversized
+/// total uncompressed content.
+///
+/// Note on duplicate names: the ZIP library indexes members by name before
+/// this runs, so a repeated name is collapsed to one entry and the duplicate
+/// check below is effectively unreachable. It is kept as a guard for other
+/// archive sources; central-directory-level duplicate detection is not
+/// implemented (see README "已知限制").
 pub fn validate_archive(archive : @zip.Archive) -> Array[ZipIssue] {
   let issues : Array[ZipIssue] = []
   let count = archive.member_count().to_int()

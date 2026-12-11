@@ -8,6 +8,22 @@ fn usage_and_exit() -> Unit {
 }
 
 ///|
+/// Read an input file, reporting an unreadable path as a normal CLI error
+/// instead of letting the underlying IOError escape as a runtime stack trace.
+fn read_input(path : String) -> Bytes {
+  let bytes = @fs.read_file_to_bytes(path) catch {
+    _ => {
+      println(
+        "error: \{path}: cannot read file (missing or not a regular file)",
+      )
+      @env.exit(1)
+      b""
+    }
+  }
+  bytes
+}
+
+///|
 fn is_command(value : String) -> Bool {
   if value == "inspect" {
     true
@@ -47,7 +63,7 @@ fn main {
     }
     let left_path = args[command_index + 1]
     let right_path = args[command_index + 2]
-    let left = match @xmind.load_document(@fs.read_file_to_bytes(left_path)) {
+    let left = match @xmind.load_document(read_input(left_path)) {
       Ok(document) => document
       Err(message) => {
         println("error: " + left_path + ": " + message)
@@ -55,7 +71,7 @@ fn main {
         return
       }
     }
-    let right = match @xmind.load_document(@fs.read_file_to_bytes(right_path)) {
+    let right = match @xmind.load_document(read_input(right_path)) {
       Ok(document) => document
       Err(message) => {
         println("error: " + right_path + ": " + message)
@@ -75,7 +91,7 @@ fn main {
   } else {
     args[args.length() - 1]
   }
-  let bytes = @fs.read_file_to_bytes(path)
+  let bytes = read_input(path)
   match command {
     "inspect" => {
       let info = @xmind.load_bytes(bytes) catch {

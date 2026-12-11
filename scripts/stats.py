@@ -23,12 +23,13 @@ def main() -> None:
     for path in files:
         lines = path.read_text(encoding="utf-8").splitlines()
         raw += len(lines)
-        effective += sum(
+        file_effective = sum(
             1
             for line in lines
             if line.strip() and not line.strip().startswith("//")
         )
-        print(f"{path.relative_to(ROOT)}\t{len(lines)}")
+        effective += file_effective
+        print(f"{path.relative_to(ROOT)}\t{len(lines)}\t{file_effective}")
     print(f"TOTAL\t{raw}\t{effective}")
 
 
