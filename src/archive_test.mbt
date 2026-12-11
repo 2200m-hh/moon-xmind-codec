@@ -23,6 +23,20 @@ test "legacy package is detected as content.xml" {
 }
 
 ///|
+test "legacy fingerprint is deterministic and content based" {
+  let info = load_fixture("fixtures/legacy/demo.xmind")
+  let digest = fingerprint_fixture(info)
+  assert_eq(digest.length(), 64)
+  assert_eq(
+    digest,
+    fingerprint_fixture(load_fixture("fixtures/legacy/demo.xmind")),
+  )
+  assert_true(
+    digest != fingerprint_fixture(load_fixture("fixtures/modern/minimal.xmind")),
+  )
+}
+
+///|
 test "fingerprint is invariant across zip compression levels" {
   let a = load_fixture("fixtures/generated/minimal-deflate-1.xmind")
   let b = load_fixture("fixtures/generated/minimal-deflate-9.xmind")

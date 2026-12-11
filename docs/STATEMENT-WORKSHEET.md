@@ -51,7 +51,7 @@
 
 ## 6. 边界（至少写 2 条）
 
-- 【你写：旧版 `content.xml` 尚未做内容指纹，`fingerprint` 对 XML 明确报未实现。】
+- 【你写：旧版 `content.xml` 先投影为统一 JSON 树，再做规范化内容指纹。】
 - 【你写：`styles.xml` / `comments.xml` / theme 不做语义保留；Markdown 会丢未知字段、summary child、嵌套 detached。】
 - 【你写：不宣称全版本兼容，只覆盖兼容矩阵里的样本。】
 

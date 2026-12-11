@@ -166,7 +166,7 @@ priv struct MdTopic {
 
 ///|
 priv struct MdSheet {
-  id : String
+  mut id : String
   title : String
   relationships : Array[(String, String, String, String)]
   root_holder : Array[MdTopic]
@@ -325,6 +325,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
   let mut current_sheet : MdSheet? = None
   let mut stack : Array[MdTopic] = []
   let mut detached_mode = false
+  let mut seen_topic = false
   for raw_line in markdown.split("\n") {
     let line = raw_line.to_owned()
     let content = line.trim_start(chars=" ")
@@ -345,6 +346,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       })
       stack = []
       detached_mode = false
+      seen_topic = false
     } else if content == "## Detached" {
       detached_mode = true
       stack = []
@@ -372,6 +374,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
         children: [],
         detached: [],
       }
+      seen_topic = true
       if detached_mode {
         if depth == 0 {
           match current_sheet {
@@ -411,6 +414,13 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
     } else if content.has_prefix("@id: ") {
       if stack.length() > 0 {
         stack[stack.length() - 1].id = content[5:].to_owned()
+      } else if !seen_topic {
+        match current_sheet {
+          Some(sheet) => sheet.id = content[5:].to_owned()
+          None => return Err("@id before sheet heading")
+        }
+      } else {
+        return Err("@id has no topic")
       }
     } else if content.has_prefix("@") {
       if stack.length() == 0 {

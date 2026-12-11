@@ -40,7 +40,7 @@
 
 ### 6. 边界（主动写，不藏）
 
-- 旧版 `content.xml` 尚未做内容指纹；`fingerprint` 对 XML 明确报错。
+- 旧版 `content.xml` 先统一投影为 JSON 树再做内容指纹；样式、主题与评论不在指纹范围内。
 - `styles.xml`、`comments.xml`、theme/extensions 不做语义保留；Markdown 会丢未知字段、summary child、嵌套 detached。
 - 不宣称全版本兼容；只覆盖列出的样本。
 

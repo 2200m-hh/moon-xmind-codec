@@ -84,5 +84,5 @@ exit=1
 
 - 没有用户采用数据、下载量、商业客户；本项目不虚构。
 - 没有「全版本兼容」结论；兼容矩阵只覆盖列出的样本。
-- 旧版 XML 指纹尚未实现；`fingerprint` 对 XML 会明确报错。
+- 旧版 XML 指纹：先投影为统一 JSON 树再 canonical SHA-256；`archive_test.mbt` 中「legacy fingerprint is deterministic and content based」验证稳定 64 位十六进制且与现代化样本不同。
 - 没有性能基准；当前不声称吞吐/内存优势。

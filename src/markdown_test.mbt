@@ -17,6 +17,8 @@ test "markdown roundtrip keeps real app topic tree" {
   assert_eq(imported.max_depth(), original.max_depth())
   assert_eq(imported.sheets()[0].root().title(), "Real App Fixture")
   assert_eq(imported.sheets()[0].title(), "画布 1")
+  assert_eq(imported.sheets()[0].id(), original.sheets()[0].id())
+  assert_eq(imported.sheets()[0].root().id(), original.sheets()[0].root().id())
 }
 
 ///|

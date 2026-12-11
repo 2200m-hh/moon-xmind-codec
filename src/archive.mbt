@@ -85,13 +85,17 @@ pub fn fingerprint_json(text : String) -> String raise {
 pub fn fingerprint(info : PackageInfo) -> String raise {
   match info.format {
     Json => fingerprint_json(info.content)
-    Xml => fail("content.xml fingerprint is not implemented in the spike")
+    Xml =>
+      match parse_legacy_document(info.content) {
+        Ok(document) => fingerprint_json(document.to_json_string())
+        Err(message) => fail(message)
+      }
   }
 }
 
 ///|
-/// Parse the logical document. Legacy content.xml parsing is not implemented
-/// in W1, so callers get an explicit error instead of a silent empty tree.
+/// Parse the logical document. Legacy content.xml is projected into the same
+/// Topic tree as modern content.json, so callers share one model.
 pub fn load_document(bytes : Bytes) -> Result[Document, String] {
   let info = load_bytes(bytes) catch { error => return Err(error.to_string()) }
   match info.format {
@@ -119,10 +123,7 @@ pub fn check_bytes(bytes : Bytes) -> Result[String, String] {
 ///|
 /// Compact summary for the CLI.
 pub fn summary(path : String, info : PackageInfo) -> String raise {
-  let digest = match info.format {
-    Json => fingerprint_json(info.content)
-    Xml => "(not implemented)"
-  }
+  let digest = fingerprint(info)
   let format = info.format.name()
   let count = info.member_count
   let structure = match info.format {
