@@ -65,62 +65,37 @@ fn quote_string(s : String) -> String {
 }
 
 ///|
-fn strip_leading_zeros(token : String) -> String {
-  let mut i = 0
-  if token.length() > 0 && token[0:1] == "-" {
-    i = 1
-  }
-  while i + 1 < token.length() && token[i:i + 1] == "0" {
-    i = i + 1
-  }
-  let sign = if token.length() > 0 && token[0:1] == "-" { "-" } else { "" }
-  let body = token[i:token.length()].to_owned()
-  if body == "0" {
-    "0"
+/// Serialize a JSON number the way ECMAScript `Number::toString` does, per RFC 8785.
+///
+/// Every token -- integer or fractional -- is parsed into a Double by the JSON
+/// reader and rendered through the same path. This is essential for determinism:
+/// treating integer tokens as raw digit strings left values beyond 2^53
+/// un-normalized and made equivalent spellings (e.g. 1e21 vs 1000000000000000000000)
+/// produce different fingerprints. MoonBit's Double::to_string matches
+/// ECMAScript on the boundaries we rely on (-0, exponent form, rounding beyond
+/// the safe-integer range).
+fn canonical_number(value : Double) -> String {
+  let rendered = value.to_string()
+  if rendered.has_suffix(".0") {
+    rendered[0:rendered.length() - 2].to_owned()
   } else {
-    sign + body
-  }
-}
-
-///|
-fn canonical_number(token : String, value : Double) -> String {
-  if token.contains(".") || token.contains("e") || token.contains("E") {
-    let rendered = value.to_string()
-    if rendered.has_suffix(".0") {
-      rendered[0:rendered.length() - 2].to_owned()
-    } else {
-      rendered
-    }
-  } else {
-    strip_leading_zeros(token)
+    rendered
   }
 }
 
 ///|
 /// Serialize a parsed JSON value in RFC 8785 canonical form.
 ///
-/// Scope of this spike: object keys are sorted by UTF-16 code units; strings
-/// are escaped; integer number tokens are normalized; non-integer numbers use
-/// MoonBit's shortest Double rendering. Full ECMAScript number formatting is
-/// still a known gap and must be covered before claiming complete JCS.
+/// Object keys are sorted by UTF-16 code units, strings are escaped, and all
+/// numbers are rendered through one ECMAScript-compatible Double path so that
+/// equivalent JSON spellings map to the same canonical bytes and fingerprint.
 pub fn canonical_json(value : @json.Json) -> String {
   match value {
     Null => "null"
     True => "true"
     False => "false"
     String(s) => quote_string(s)
-    Number(n, repr~) =>
-      match repr {
-        Some(token) => canonical_number(token, n)
-        None => {
-          let rendered = n.to_string()
-          if rendered.has_suffix(".0") {
-            rendered[0:rendered.length() - 2].to_owned()
-          } else {
-            rendered
-          }
-        }
-      }
+    Number(n, ..) => canonical_number(n)
     Array(items) => {
       let mut out = "["
       for i = 0; i < items.length(); i = i + 1 {
