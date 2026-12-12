@@ -18,8 +18,8 @@
 | ZIP 路径逃逸被拒绝 | `parent-directory segment`，exit 1 | `check fixtures/invalid/traversal.xmind` |
 | 关系/边界/概要可解析 | 6 topic / 1 relationship / 1 boundary / 1 summary | `modern-relations.xmind` |
 | Markdown 往返有明确丢失项 | 4 条 round-trip 测试 + `# LOSS:` 输出 | `markdown_test.mbt` |
-| 测试 | 33/33 | `moon test --target js --deny-warn` |
-| 有效非测试源码 | 1,994 行（原始 2,376） | `python scripts/stats.py` |
+| 测试 | 34/34 | `moon test --target js --deny-warn` |
+| 有效非测试源码 | 2,031 行（原始 2,427） | `python scripts/stats.py` |
 | CI | GitHub Actions 全部步骤 success | run 47995894712 / 47995684828 |
 
 ## 3. 可以安全写的句子

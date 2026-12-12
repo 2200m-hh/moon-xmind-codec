@@ -91,8 +91,15 @@ fn read_member_text(archive : @zip.Archive, name : String) -> String raise {
 /// Modern packages carry `content.json`; legacy packages carry `content.xml`.
 /// A modern package may also contain a placeholder `content.xml`, so JSON wins.
 pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
+  let declared = eocd_entry_count(bytes)
   let archive = @zip.Archive::of_bytes(bytes)
   assert_safe_archive(archive)
+  let unique = archive.member_count()
+  if declared != unique {
+    fail(
+      "central directory declares \{declared} entries but archive exposes \{unique} unique names; duplicate member names are not allowed",
+    )
+  }
   let format = if has_member(archive, "content.json") {
     PackageFormat::Json
   } else if has_member(archive, "content.xml") {

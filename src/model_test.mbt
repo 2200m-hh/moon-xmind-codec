@@ -72,6 +72,13 @@ test "reject parent-directory member" {
 }
 
 ///|
+test "reject duplicate member names declared in central directory" {
+  let bytes = @fs.read_file_to_bytes("fixtures/invalid/duplicate-content.xmind")
+  let message = load_error(bytes)
+  assert_true(message.contains("duplicate member names are not allowed"))
+}
+
+///|
 test "parse legacy content.xml" {
   let document = document_fixture("fixtures/legacy/demo.xmind")
   assert_eq(document.format().name(), "content.xml")

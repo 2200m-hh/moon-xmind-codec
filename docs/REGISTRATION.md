@@ -70,7 +70,7 @@
 
 **我们的 MVP 对应**：
 
-- 1,994 行有效非测试 MoonBit 源码；33/33 测试。
+- 2,031 行有效非测试 MoonBit 源码；34/34 测试。
 - `bash scripts/demo.sh` 可离线跑：`inspect` / `fingerprint` / `diff` / `check` / `markdown`。
 - README 首屏有快速开始；`docs/DEMO.md` 有 3 分钟脚本。
 

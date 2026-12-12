@@ -61,9 +61,10 @@ fn entry_uncompressed_size(entry : @member.Member) -> Int32 {
 ///
 /// Note on duplicate names: the ZIP library indexes members by name before
 /// this runs, so a repeated name is collapsed to one entry and the duplicate
-/// check below is effectively unreachable. It is kept as a guard for other
-/// archive sources; central-directory-level duplicate detection is not
-/// implemented (see README "已知限制").
+/// check below is effectively unreachable for archives parsed from bytes.
+/// `load_bytes` compares the EOCD entry count with the parsed member count so
+/// that such a collapse is rejected before an archive is accepted. This check
+/// is kept as a guard for archives constructed through other sources.
 pub fn validate_archive(archive : @zip.Archive) -> Array[ZipIssue] {
   let issues : Array[ZipIssue] = []
   let count = archive.member_count().to_int()

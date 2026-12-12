@@ -24,7 +24,7 @@
 - 旧版 `content.xml`：sheet、topic、attached/detached、labels、notes、markers、relationships；统一投影到同一 `Topic` 模型。
 - 格式识别：`content.json` 优先于 `content.xml`；两者并存时不会误判为旧版。
 - 内容指纹：RFC 8785 风格 canonical JSON + SHA-256；现代版直接规范化 `content.json`，旧版先投影为统一 JSON 树再规范化，均与 ZIP 字节、成员集合、JSON 键序解耦。
-- ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小。
+- ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小；通过 EOCD 条目数与唯一成员数比对拒绝重复成员名。
 - Markdown 导出/导入：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出打印 `# LOSS:`。
 - `diff`：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
 
@@ -33,7 +33,7 @@
 - `styles.xml`、`comments.xml`、现代 `theme` / `extensions` 的语义保留：模型保留原始 JSON，但 Markdown 导出不保留。
 - Markdown 对 summary child topics、嵌套 detached topics 的完整往返：导出以 loss 披露。
 - 数字格式化的全部 ECMAScript `ToString` 边界（如 `1e21`、`-0` 的极端形态）。
-- ZIP 原始中央目录的重复名检测：当前 ZIP 库用 Map 去重，重复名可能在解析层被合并。
+- 重复成员名的**具体位置报告**：当前只按 EOCD 条目数与唯一成员数比对拒绝，不逐个列出重复的名称。
 - ZIP64、加密 ZIP、非 UTF-8 文件名、超大文件、损坏 ZIP 的系统性模糊测试。
 - XMind 2020/2021/2022/2023 等其他版本、其他工具生成的包。
 

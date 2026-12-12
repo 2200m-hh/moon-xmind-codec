@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "fixtures" / "modern" / "minimal.xmind"
 OUT = ROOT / "fixtures" / "generated"
+INVALID = ROOT / "fixtures" / "invalid"
 
 
 def _write_member(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
@@ -57,6 +58,19 @@ def main() -> None:
     ) as archive:
         _write_member(archive, "content.json", content)
         _write_member(archive, "metadata.json", b'{"dataStructureVersion":"3"}')
+
+    # Malicious input: two central-directory entries with the same name.
+    # The ZIP library collapses them into one member, so load_bytes must
+    # reject the package by comparing the EOCD count with the member count.
+    INVALID.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(
+        INVALID / "duplicate-content.xmind",
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
+        _write_member(archive, "content.json", content)
+        _write_member(archive, "content.json", content)
 
     data = json.loads(content)
     reordered = json.dumps(

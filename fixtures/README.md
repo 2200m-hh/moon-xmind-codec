@@ -44,6 +44,7 @@
 | 文件 | 构造方式 | 用途 | SHA-256 |
 |---|---|---|---|
 | `invalid/traversal.xmind` | 含 `content.json` + `../evil.txt` | 验证 ZIP 路径逃逸拒绝策略 | `556fc5c431af6ee16c29276f15d8bb46bee5f8da9d2f28c8fe73cc520294ca2d` |
+| `invalid/duplicate-content.xmind` | 含两个同名 `content.json` 中央目录条目 | 验证 EOCD 条目数与唯一成员数不一致时被拒绝 | `5268eb94c2009bbcd1a44edd5867b1e208eaf74b6e0f4f9293a439040c6b5fdf` |
 
 > 该样本是手工构造的恶意输入，不含真实用户数据；仅用于安全回归测试。
 
