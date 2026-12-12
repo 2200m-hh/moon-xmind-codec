@@ -52,6 +52,14 @@ fn has_member(archive : @zip.Archive, name : String) -> Bool {
 /// dynamic buffer removes the dependency on the declaration: we check the
 /// actual output length and the actual checksum ourselves.
 fn read_member_bytes(file : @member.File, name : String) -> Bytes raise {
+  // The library allocates an array from the declared compressed size. A
+  // malformed header can make that value negative and throw an uncaught
+  // RangeError, so reject it before the allocation is attempted.
+  let declared_compressed = file.compressed_size()
+  if declared_compressed < 0 ||
+    declared_compressed > file.compressed_bytes().length() {
+    fail("invalid compressed size for member: " + name)
+  }
   let raw = file.compressed_bytes_to_bytes()
   let data = match file.compression() {
     Stored => raw
@@ -91,19 +99,23 @@ fn read_member_text(archive : @zip.Archive, name : String) -> String raise {
 /// Modern packages carry `content.json`; legacy packages carry `content.xml`.
 /// A modern package may also contain a placeholder `content.xml`, so JSON wins.
 pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
+  // Inspect the physical central directory before the library sees the bytes:
+  // its EOCD-derived entry count can be forged and its Map collapses duplicate
+  // names. Physical bounds are validated with unsigned arithmetic so declared
+  // sizes like 0xFFFFFFF0 cannot become negative Int32 allocation lengths.
+  let physical = scan_central_directory(bytes)
+  validate_local_headers(bytes, physical)
   let declared = eocd_entry_count(bytes)
+  let duplicates = duplicate_physical_names(physical)
+  if !duplicates.is_empty() {
+    fail("duplicate member names are not allowed: \{duplicates.join(", ")}")
+  }
   let archive = @zip.Archive::of_bytes(bytes)
   assert_safe_archive(archive)
   let unique = archive.member_count()
-  if declared != unique {
-    let names = duplicate_central_names(bytes)
-    let detail = if names.is_empty() {
-      "names unavailable"
-    } else {
-      names.join(", ")
-    }
+  if declared != physical.length() || unique != physical.length() {
     fail(
-      "central directory declares \{declared} entries but archive exposes \{unique} unique names; duplicate member names are not allowed: \{detail}",
+      "ZIP member counts disagree: EOCD declares \{declared}, central directory contains \{physical.length()}, archive exposes \{unique}",
     )
   }
   let format = if has_member(archive, "content.json") {
