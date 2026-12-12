@@ -24,45 +24,21 @@ fn read_input(path : String) -> Bytes {
 }
 
 ///|
-fn is_command(value : String) -> Bool {
-  if value == "inspect" {
-    true
-  } else if value == "fingerprint" {
-    true
-  } else if value == "check" {
-    true
-  } else if value == "markdown" {
-    true
-  } else if value == "diff" {
-    true
-  } else {
-    false
-  }
-}
-
-///|
 fn main {
   let args = @env.args()
-  if args.length() < 2 {
+  let index = @xmind.command_index(args)
+  if index < 0 {
     usage_and_exit()
     return
   }
-  let mut command = "inspect"
-  let mut command_index = -1
-  for i = 0; i < args.length(); i = i + 1 {
-    if is_command(args[i]) {
-      command = args[i]
-      command_index = i
-      break
-    }
-  }
+  let command = args[index]
   if command == "diff" {
-    if command_index < 0 || args.length() < command_index + 3 {
+    if !@xmind.has_operands(args, index, command) {
       usage_and_exit()
       return
     }
-    let left_path = args[command_index + 1]
-    let right_path = args[command_index + 2]
+    let left_path = @xmind.operand_at(args, index, 1)
+    let right_path = @xmind.operand_at(args, index, 2)
     let left = match @xmind.load_document(read_input(left_path)) {
       Ok(document) => document
       Err(message) => {
@@ -86,11 +62,11 @@ fn main {
     }
     return
   }
-  let path = if command_index >= 0 && args.length() > command_index + 1 {
-    args[command_index + 1]
-  } else {
-    args[args.length() - 1]
+  if !@xmind.has_operands(args, index, command) {
+    usage_and_exit()
+    return
   }
+  let path = @xmind.operand_at(args, index, 1)
   let bytes = read_input(path)
   match command {
     "inspect" => {

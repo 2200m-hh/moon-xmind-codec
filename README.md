@@ -20,6 +20,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段�
 - 旧版 `content.xml` 结构化解析：sheet、topic、attached/detached、labels、notes、markers、relationships 映射到同一主题树。
 - Markdown 导出/导入：`@id`、`@labels`、`@markers`、`@href`、`@note`、`@boundary`、`@summary`、`@relationship` 元数据行；导出同时给出丢失报告。
 - 结构差异：`diff` 按 ID 对齐，输出新增/删除主题、标题/备注/标签/标记/关系变化；有差异时退出码为 1。
+- CLI 参数解析按命令 token 定位操作数，不依赖各后端注入的运行时前缀；无参数或缺少操作数时打印 usage 并以退出码 2 结束（回归样本见 `src/cli_args_test.mbt`）。
 - 对现代版 `content.json` 生成规范化 SHA-256：
   - 对象键按 UTF-16 code unit 排序；
   - 字符串按 JSON 规则转义，保留 Unicode；
@@ -73,8 +74,8 @@ diff: 5 change(s)
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
-- `moon test --target js`：34/34 通过。
-- 当前非测试源码 2,489 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,086 行**（2026-12-12）。
+- `moon test --target js`：38/38 通过。
+- 当前非测试源码 2,524 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,101 行**（2026-12-12）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
@@ -92,7 +93,7 @@ diff: 5 change(s)
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,086 行、测试 34/34。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,101 行、测试 38/38。
 
 ## 已知限制
 
