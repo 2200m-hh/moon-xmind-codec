@@ -1,8 +1,8 @@
 # 证据索引
 
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
-**分支**：`fix/review-p0`（基于 `fix/reject-nonfinite-numbers`）
-**代码证据提交**：以当前分支 HEAD 为准；本文件随代码同提交更新。
+**分支**：`main`
+**代码证据提交**：以 `main` HEAD 为准；本文件随代码同提交更新。
 **快照时间**：2026-12-12
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
@@ -91,6 +91,7 @@ exit=1
 - run 47994821830（`50c7c7d`）：全部 success。
 - run 47995684828（`45a44a0`）：文档提交，全部 success。
 - run 47996389311（`f764ece`）：事实卡片/检查清单提交，全部 success。
+- run 48939042151（`0079e8f`）：原始成员名、深 XML 与 `canonical_json` 修复，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
