@@ -253,8 +253,51 @@ def main() -> None:
     changed[0]["relationships"][1]["title"] = "second changed"
     _write("duplicate-rel-right.xmind", _dump(changed))
 
+    _write_zip_spoof_fixtures()
+
     for path in sorted(OUT.glob("*.xmind")):
         print(f"{path.relative_to(ROOT)}\t{path.stat().st_size} bytes")
+
+
+def _find_eocd(data: bytes) -> int:
+    for i in range(len(data) - 22, max(-1, len(data) - 65557), -1):
+        if data[i : i + 4] == b"PK\x05\x06":
+            return i
+    raise RuntimeError("no EOCD")
+
+
+def _write_zip_spoof_fixtures() -> None:
+    """Deterministic malformed packages for the two ZIP-spoofing regressions."""
+    import struct
+
+    # 1) Two content.json entries with a forged EOCD count of 1.
+    dup = bytearray()
+    safe = b'{"id":"s","title":"Safe","rootTopic":{"id":"r","title":"T"}}'
+    evil = b'{"id":"s","title":"Evil","rootTopic":{"id":"r","title":"T"}}'
+    for content in (safe, evil):
+        dup += struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0, 0, 0, 0, 0, 0, 0, 4, 0)
+        dup += b"c.json" + content
+    cd_offset = len(dup)
+    for content in (safe, evil):
+        dup += struct.pack(
+            "<IHHHHHHIIIHHHHHII",
+            0x02014B50, 20, 20, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0,
+        )
+        dup += b"c.json"
+    cd_size = len(dup) - cd_offset
+    dup += struct.pack(
+        "<IHHHHIIH", 0x06054B50, 0, 0, 1, 1, cd_size, cd_offset, 0
+    )
+    (INVALID / "forged-eocd-count.xmind").write_bytes(bytes(dup))
+
+    # 2) A normal package with a forged compressed_size (0xFFFFFFF0).
+    base = bytearray(SOURCE.read_bytes())
+    # Patch compressed_size in the local header (+18) and central header (+20).
+    local_pos = base.find(b"PK\x03\x04")
+    struct.pack_into("<I", base, local_pos + 18, 0xFFFFFFF0)
+    central_pos = base.find(b"PK\x01\x02")
+    struct.pack_into("<I", base, central_pos + 20, 0xFFFFFFF0)
+    (INVALID / "forged-compressed-size.xmind").write_bytes(bytes(base))
 
 
 if __name__ == "__main__":

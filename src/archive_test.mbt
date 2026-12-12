@@ -66,8 +66,39 @@ test "fingerprint changes when title changes" {
 }
 
 ///|
-test "missing content member is rejected" {
+test "modern minimal package loads as content.json" {
   let bytes = @fs.read_file_to_bytes("fixtures/modern/minimal.xmind")
   let info = @moon-xmind-codec.load_bytes(bytes)
   assert_eq(info.format().name(), "content.json")
+}
+
+///|
+fn reject_error(path : String) -> String raise {
+  let bytes = @fs.read_file_to_bytes(path)
+  try {
+    let _ = @moon-xmind-codec.load_bytes(bytes)
+    "no-error"
+  } catch {
+    error => error.to_string()
+  }
+}
+
+///|
+test "forged EOCD entry count cannot hide duplicate members" {
+  let message = reject_error("fixtures/invalid/forged-eocd-count.xmind")
+  assert_true(message.contains("duplicate member names are not allowed"))
+}
+
+///|
+test "forged compressed size is rejected before library allocation" {
+  let message = reject_error("fixtures/invalid/forged-compressed-size.xmind")
+  assert_true(message.contains("Invalid compressed size"))
+}
+
+///|
+test "physical central directory count is enforced" {
+  // The honest duplicate fixture has two physical entries but the library
+  // collapses them to one; it must still be rejected with the duplicate name.
+  let message = reject_error("fixtures/invalid/duplicate-content.xmind")
+  assert_true(message.contains("duplicate member names are not allowed"))
 }

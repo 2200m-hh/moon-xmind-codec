@@ -24,7 +24,7 @@
 - 旧版 `content.xml`：sheet、topic、attached/detached、labels、notes、markers、relationships；统一投影到同一 `Topic` 模型。
 - 格式识别：`content.json` 优先于 `content.xml`；两者并存时不会误判为旧版。
 - 内容指纹：RFC 8785 风格 canonical JSON + SHA-256；现代版直接规范化 `content.json`，旧版先投影为统一 JSON 树再规范化，均与 ZIP 字节、成员集合、JSON 键序解耦。
-- ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小；通过 EOCD 条目数与唯一成员数比对拒绝重复成员名。
+- ZIP 安全：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小；入库前扫描物理中央目录，要求物理条目数、EOCD 声明数、库解析唯一数三者一致，并校验本地头偏移与 compressed_size 的无符号物理边界，拒绝重复成员名与伪造 EOCD/压缩大小。
 - Markdown 导出/导入：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出打印 `# LOSS:`。
 - `diff`：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
 

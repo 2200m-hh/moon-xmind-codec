@@ -14,7 +14,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（W2 增量阶段�
 
 - 识别 `content.json`（现代版）与 `content.xml`（旧版）；两者并存时优先 JSON。
 - 读取 ZIP 成员并自动校验 CRC。
-- ZIP 安全校验：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小；按 EOCD 条目数与唯一成员数比对拒绝重复成员名。
+- ZIP 安全校验：拒绝绝对路径、盘符、反斜杠、`..` 段；限制成员数与解压大小；入库前扫描物理中央目录，要求物理条目数、EOCD 声明数、库解析唯一数三者一致，并校验每个本地头与 compressed_size 的物理边界，拒绝重复成员名与伪造结构。
 - 解析主题树：Sheet / Topic / Children / 备注 / 标签 / 标记 / href，保留未知字段。
 - 解析关系、边界、概要：sheet 级 `relationships`，topic 级 `boundaries` / `summaries` / summary children。
 - 旧版 `content.xml` 结构化解析：sheet、topic、attached/detached、labels、notes、markers、relationships 映射到同一主题树。
@@ -74,8 +74,8 @@ diff: 5 change(s)
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
-- `moon test --target js`：40/40 通过。
-- 当前非测试源码 2,499 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,070 行**（2026-12-12）。
+- `moon test --target js`：43/43 通过。
+- 当前非测试源码 2,634 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,171 行**（2026-12-12）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
@@ -93,14 +93,14 @@ diff: 5 change(s)
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,070 行、测试 40/40。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,171 行、测试 43/43。
 
 ## 已知限制
 
 - 数字统一走 ECMAScript `ToString` 兼容的 Double 渲染，`1e21` 与 `1000000000000000000000`、`-0` 与 `0`、超 2^53 整数等价写法指纹一致；极端次正规数（如 `5e-324`）的渲染未在样本中逐一验证。
 - 旧版 `content.xml` 已结构化解析并生成内容指纹，但 `styles.xml`、`comments.xml` 尚未保留。
 - Markdown 导出会丢失未知 JSON 字段、summary child topics、嵌套 detached topics；导出时以 `# LOSS:` 明确列出。
-- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；重复成员名通过比较 EOCD 声明条目数与解析后的唯一成员数来拒绝，并在报错中列出重复的名称，不再被 ZIP 库的 Map 去重静默吞掉（回归样本 `fixtures/invalid/duplicate-content.xmind`）。
+- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；入库前扫描物理中央目录并要求「物理条目数 == EOCD 声明数 == 库解析唯一数」，用原始目录名查重并列出重复名称；同时按无符号边界校验每个本地头偏移与 compressed_size，伪造 EOCD 条目数（`fixtures/invalid/forged-eocd-count.xmind`）与伪造 compressed_size（`fixtures/invalid/forged-compressed-size.xmind`）均被拒绝，不再触发库的未捕获异常。
 - 解压体积按**真实解出长度**与 CRC-32 校验，不采信头部声明值；但所依赖的解压库没有带输出上限的流式接口，篡改声明值的恶意包会先完整解压再被拒绝，其内存占用取决于真实大小（实测约 300 MB 的包 9 秒内返回错误、退出码 1）。
 - 兼容性结论基于有限样本，不声称覆盖所有 XMind 版本。
 

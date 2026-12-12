@@ -33,8 +33,8 @@
 
 ### 5. 验证（数字统一从这里取）
 
-- 有效非测试源码：**2,070 行**（`scripts/stats.py`，去空行/注释，不含测试）。
-- 测试：**40/40**（`moon test --target js --deny-warn`）。
+- 有效非测试源码：**2,171 行**（`scripts/stats.py`，去空行/注释，不含测试）。
+- 测试：**43/43**（`moon test --target js --deny-warn`）。
 - CI：GitHub Actions 全部步骤通过（run 47994649564、47994821830）。
 - 样本：5 个真实/夹具 + 7 个派生变体；来源/许可证/SHA-256 见 `fixtures/README.md`。
 
