@@ -74,7 +74,7 @@ diff: 5 change(s)
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
 - `moon test --target js`：34/34 通过。
-- 当前非测试源码 2,427 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,031 行**（2026-12-12）。
+- 当前非测试源码 2,489 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,086 行**（2026-12-12）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
@@ -92,14 +92,14 @@ diff: 5 change(s)
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [W4 冻结清单](docs/FINAL-CHECKLIST.md)：提交前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,031 行、测试 34/34。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,086 行、测试 34/34。
 
 ## 已知限制
 
 - 数字规范化只覆盖整数与 MoonBit 最短 Double 表示；尚未完整实现 ECMAScript `ToString` 的全部边界（例如 `1e21`、`-0` 的极端形态）。
 - 旧版 `content.xml` 已结构化解析并生成内容指纹，但 `styles.xml`、`comments.xml` 尚未保留。
 - Markdown 导出会丢失未知 JSON 字段、summary child topics、嵌套 detached topics；导出时以 `# LOSS:` 明确列出。
-- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；重复成员名通过比较 EOCD 声明条目数与解析后的唯一成员数来拒绝，不再被 ZIP 库的 Map 去重静默吞掉（回归样本 `fixtures/invalid/duplicate-content.xmind`）。
+- ZIP 路径安全已拒绝 `..`、绝对路径、盘符、反斜杠；重复成员名通过比较 EOCD 声明条目数与解析后的唯一成员数来拒绝，并在报错中列出重复的名称，不再被 ZIP 库的 Map 去重静默吞掉（回归样本 `fixtures/invalid/duplicate-content.xmind`）。
 - 解压体积按**真实解出长度**与 CRC-32 校验，不采信头部声明值；但所依赖的解压库没有带输出上限的流式接口，篡改声明值的恶意包会先完整解压再被拒绝，其内存占用取决于真实大小（实测约 300 MB 的包 9 秒内返回错误、退出码 1）。
 - 兼容性结论基于有限样本，不声称覆盖所有 XMind 版本。
 

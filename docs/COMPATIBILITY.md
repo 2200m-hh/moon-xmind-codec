@@ -33,7 +33,7 @@
 - `styles.xml`、`comments.xml`、现代 `theme` / `extensions` 的语义保留：模型保留原始 JSON，但 Markdown 导出不保留。
 - Markdown 对 summary child topics、嵌套 detached topics 的完整往返：导出以 loss 披露。
 - 数字格式化的全部 ECMAScript `ToString` 边界（如 `1e21`、`-0` 的极端形态）。
-- 重复成员名的**具体位置报告**：当前只按 EOCD 条目数与唯一成员数比对拒绝，不逐个列出重复的名称。
+- 重复成员名的**逐条定位**：当前会在报错中列出重复的名称（例如 `content.json`），但不给出它们在中央目录中的字节偏移或第几个条目。
 - ZIP64、加密 ZIP、非 UTF-8 文件名、超大文件、损坏 ZIP 的系统性模糊测试。
 - XMind 2020/2021/2022/2023 等其他版本、其他工具生成的包。
 
