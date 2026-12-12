@@ -59,6 +59,29 @@ test "canonical number matches ECMAScript rendering at boundaries" {
 }
 
 ///|
+test "canonical digest rejects non-finite numbers instead of colliding" {
+  let digest = fn(text : String) -> String {
+    @moon-xmind-codec.canonical_digest(text).unwrap()
+  }
+  // Overflow to +Infinity must be an explicit error, never canonicalized.
+  assert_true(@moon-xmind-codec.canonical_digest("{\"n\":1e309}") is Err(_))
+  assert_true(@moon-xmind-codec.canonical_digest("{\"n\":1e400}") is Err(_))
+  assert_true(@moon-xmind-codec.canonical_digest("{\"n\":1e999}") is Err(_))
+  assert_true(@moon-xmind-codec.canonical_digest("{\"n\":-1e309}") is Err(_))
+  // Nested at any depth: object values and array items are both checked.
+  assert_true(
+    @moon-xmind-codec.canonical_digest("{\"a\":{\"b\":[1,2,1e309]}}") is Err(_),
+  )
+  // Finite control keeps its exact digest (guards against over-rejection).
+  assert_eq(
+    digest("{\"n\":1e308}"),
+    "593538662c13bb29cb5169dded49d25831f91bb1b21b3004024cc36e36f76005",
+  )
+  // Distinct finite values remain distinct.
+  assert_true(digest("{\"n\":1e308}") != digest("{\"n\":1.5e308}"))
+}
+
+///|
 test "canonical digest rejects duplicate keys" {
   assert_true(@moon-xmind-codec.canonical_digest("{\"a\":1,\"a\":2}") is Err(_))
 }

@@ -84,6 +84,42 @@ fn canonical_number(value : Double) -> String {
 }
 
 ///|
+/// Return true when any number in the JSON tree is NaN or +/-Infinity.
+///
+/// `@json.parse` turns tokens such as `1e309` into Double infinity. Rendering
+/// that value through `Double::to_string` produces the literal `Infinity`,
+/// which is not legal JSON and makes distinct inputs collide on one digest.
+/// RFC 8785 does not permit non-finite numbers, so they are rejected before
+/// canonicalization. The walk covers object values and array items at every
+/// depth; object keys are strings and cannot carry a number.
+fn has_non_finite(value : @json.Json) -> Bool {
+  match value {
+    Null => false
+    True => false
+    False => false
+    String(_) => false
+    Number(n, ..) => !n.is_finite()
+    Array(items) => {
+      for item in items {
+        if has_non_finite(item) {
+          return true
+        }
+      }
+      false
+    }
+    Object(map) => {
+      let entries = map.to_array()
+      for i = 0; i < entries.length(); i = i + 1 {
+        if has_non_finite(entries[i].1) {
+          return true
+        }
+      }
+      false
+    }
+  }
+}
+
+///|
 /// Serialize a parsed JSON value in RFC 8785 canonical form.
 ///
 /// Object keys are sorted by UTF-16 code units, strings are escaped, and all
@@ -140,6 +176,12 @@ pub fn canonical_digest(text : String) -> Result[String, String] {
     reject_duplicate_keys=true,
   ) catch {
     error => return Err("invalid JSON: " + error.to_string())
+  }
+  // RFC 8785 forbids non-finite numbers. Rendering them would emit the
+  // invalid JSON token `Infinity` and collapse distinct inputs onto one
+  // digest, so reject them before producing canonical bytes.
+  if has_non_finite(value) {
+    return Err("non-finite JSON number is not allowed in canonical form")
   }
   let canonical = canonical_json(value)
   Ok(sha256_hex(@utf8.encode(canonical)))
