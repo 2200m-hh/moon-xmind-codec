@@ -10,7 +10,7 @@
 | [`AI-USAGE.md`](AI-USAGE.md) | AI 参与范围、本人负责范围、AI 失误与修正 |
 | [`QA.md`](QA.md) | 14 个高频追问与证据锚点 |
 | [`FACTS.md`](FACTS.md) | 给申报人的事实卡片：可写/不可写/待确认 |
-| [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | W4 冻结检查清单 |
+| [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | 提交前检查清单 |
 | [`REGISTRATION.md`](REGISTRATION.md) | 十二月赛报名表字段清单与敏感信息边界 |
 | [`STATEMENT-WORKSHEET.md`](STATEMENT-WORKSHEET.md) | 申报书填空稿：事实已填、正文留空 |
 
@@ -22,6 +22,6 @@ moon test --target js --deny-warn
 bash scripts/demo.sh
 ```
 
-- 当前有效非测试源码：**2,171 行**（去空行/注释，不含测试）。
-- 测试：**43/43**。
-- 代码证据提交：`24ba227`；W3 材料快照：`45a44a0`；最新提交以 GitHub 仓库为准。
+- 当前有效非测试源码：**2,304 行**（原始 2,816；去空行/注释，不含测试）。
+- 测试：**47/47**。
+- 代码证据提交：当前分支 HEAD；最新提交以 GitHub 仓库为准。

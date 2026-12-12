@@ -16,15 +16,17 @@
 | 结构差异可定位 | `diff: 5 change(s)`：删除 Payment，新增 Refund/Q3，notes 与 relationship 变化 | `diff_test.mbt`；`scripts/demo.sh` 第 3b 段 |
 | 旧版 XML 可结构化解析 | 2 sheet / 15 topic / depth 4 / 1 relationship | `check fixtures/legacy/demo.xmind` |
 | ZIP 路径逃逸被拒绝 | `parent-directory segment`，exit 1 | `check fixtures/invalid/traversal.xmind` |
+| 原始 ZIP 名绕过被拒绝 | `backslash` / `trailing space or dot` / `control character`，exit 1 | `fixtures/invalid/raw-*.xmind` |
+| 旧版深 XML 不栈溢出 | `legacy topic nesting depth exceeds limit 512`，exit 1 | `fixtures/invalid/legacy-deep-2000.xmind` |
 | 关系/边界/概要可解析 | 6 topic / 1 relationship / 1 boundary / 1 summary | `modern-relations.xmind` |
 | Markdown 往返有明确丢失项 | 4 条 round-trip 测试 + `# LOSS:` 输出 | `markdown_test.mbt` |
-| 测试 | 43/43 | `moon test --target js --deny-warn` |
-| 有效非测试源码 | 2,171 行（原始 2,634） | `python scripts/stats.py` |
-| CI | GitHub Actions 全部步骤 success | run 47995894712 / 47995684828 |
+| 测试 | 47/47 | `moon test --target js --deny-warn` |
+| 有效非测试源码 | 2,304 行（原始 2,816） | `python scripts/stats.py` |
+| CI | GitHub Actions 历史步骤 success；最新 run 以仓库为准 | GitHub Actions |
 
 ## 3. 可以安全写的句子
 
-- 「当前覆盖 5 个真实/夹具样本与 7 个派生变体。」
+- 「当前覆盖 5 个真实/夹具样本、14 个派生变体与 8 个无效/边界样本。」
 - 「内容指纹与 ZIP 压缩方式解耦；旧版 XML 先投影为统一 JSON 树后再计算，不直接哈希 XML 文本。」
 - 「Markdown 导出会明确列出未知字段、summary child、嵌套 detached 等丢失项。」
 - 「项目不宣称全版本兼容；未验证项写在兼容矩阵里。」

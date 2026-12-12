@@ -1,9 +1,9 @@
 # 证据索引
 
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
-**分支**：`main`
-**代码证据提交**：`24ba227`（W2 代码）；`45a44a0` 为 W3 材料快照。最新提交以 GitHub 仓库为准。
-**快照时间**：2026-12-11
+**分支**：`fix/review-p0`（基于 `fix/reject-nonfinite-numbers`）
+**代码证据提交**：以当前分支 HEAD 为准；本文件随代码同提交更新。
+**快照时间**：2026-12-12
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
 
@@ -11,13 +11,14 @@
 
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
-| 非测试源文件 | 8 个 | `scripts/stats.py` |
-| 原始非测试行 | 2,634 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **2,171** | `scripts/stats.py` |
-| 测试 | **43/43 通过** | `moon test --target js --deny-warn` |
+| 非测试源文件 | 11 个 | `scripts/stats.py` |
+| 原始非测试行 | 2,816 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **2,304** | `scripts/stats.py` |
+| 测试 | **47/47 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
 | 派生变体 | 14 个 | `fixtures/generated/` |
-| CI | 多次成功（例：run 47996389311） | GitHub Actions |
+| 无效/边界样本 | 8 个 | `fixtures/invalid/` |
+| CI | 历史 run 成功；最新 run 以 GitHub 为准 | GitHub Actions |
 
 ## 2. 声明 → 代码 → 测试 → 命令
 
@@ -27,11 +28,14 @@
 | 同内容不同 ZIP 打包/成员/键序 → 同一指纹 | `src/canonical.mbt`、`src/archive.mbt` | `archive_test.mbt::fingerprint is invariant across zip compression levels`；`::fingerprint ignores zip metadata and JSON key order` | 4 个变体均输出 `e146142b...64b22` |
 | 内容改一个标题 → 指纹变化 | `src/canonical.mbt` | `archive_test.mbt::fingerprint changes when title changes` | `minimal-changed` 输出 `f7039b6f...87123` |
 | 拒绝 `../` 路径逃逸 | `src/zip_core.mbt` | `model_test.mbt::reject parent-directory member` | `check: FAIL ... parent-directory segment`，exit 1 |
+| 拒绝原始名中的反斜杠/NUL/尾随空格 | `src/zip_core.mbt::validate_physical_names` | `archive_test.mbt::raw ZIP names are rejected before Fpath normalization` | `check: FAIL unsafe member ...`，exit 1 |
+| 旧版深 XML 不栈溢出 | `src/legacy_xml.mbt::legacy_topic_depth`、`src/model.mbt::max_topic_depth` | `archive_test.mbt::legacy XML topic nesting is bounded` | `legacy topic nesting depth exceeds limit 512`，exit 1 |
+| 公开 `canonical_json` 拒绝非有限数 | `src/canonical.mbt::canonical_json` | `canonical_test.mbt::canonical_json rejects non-finite numbers` | `non-finite JSON number is not allowed in canonical form` |
 | 按真实解压长度限量（不采信头部声明值） | `src/archive.mbt::read_member_bytes`（动态 inflate + `max_single_uncompressed` + CRC-32） | CLI 端到端：声明 1024、实际 20,000,092 字节的篡改包 | `check: FAIL ... expands to 20000092 bytes, exceeding limit 16777216`，exit 1（无 panic） |
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点 |
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入，测试计数 29 |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入；全量测试 47/47 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt::diff reports added removed notes and relationship` | `diff: 5 change(s)`；`+` / `-` / `~` 输出 |
 | Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
@@ -42,10 +46,10 @@
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 33, passed: 33, failed: 0.
+Total tests: 47, passed: 47, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   2634    2171
+TOTAL   2816    2304
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79...955f66
@@ -63,6 +67,14 @@ exit=1
 $ moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
 check: FAIL ... unsafe member ../evil.txt: parent-directory segment
 exit=1
+
+$ moon run src/cmd --target js -- check fixtures/invalid/raw-backslash.xmind
+check: FAIL ... unsafe member dir\evil.txt: backslash in member name
+exit=1
+
+$ moon run src/cmd --target js -- check fixtures/invalid/legacy-deep-2000.xmind
+check: FAIL legacy topic nesting depth exceeds limit 512 (found at least 2001)
+exit=1
 ```
 
 ## 4. 样本来源
@@ -77,8 +89,8 @@ exit=1
 
 - run 47994649564（`ab49b23`）：`Sync Mooncakes registry` / `Check` / `Format` / `Test` / `Diff hygiene` 全部 success。
 - run 47994821830（`50c7c7d`）：全部 success。
-- run 47995684828（`45a44a0`）：W3 材料提交，全部 success。
-- run 47996389311（`f764ece`）：W4 事实卡片/冻结清单提交，全部 success。
+- run 47995684828（`45a44a0`）：文档提交，全部 success。
+- run 47996389311（`f764ece`）：事实卡片/检查清单提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容

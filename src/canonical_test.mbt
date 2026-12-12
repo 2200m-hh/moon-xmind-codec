@@ -87,6 +87,20 @@ test "canonical digest rejects duplicate keys" {
 }
 
 ///|
+test "canonical_json rejects non-finite numbers" {
+  let value = @json.parse("1e309", preserve_number_repr=true) catch {
+    _ => return
+  }
+  let rejected = try {
+    let _ = @moon-xmind-codec.canonical_json(value)
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+}
+
+///|
 test "canonical digest rejects malformed json" {
   assert_true(@moon-xmind-codec.canonical_digest("{") is Err(_))
 }

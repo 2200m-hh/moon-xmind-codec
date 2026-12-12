@@ -470,9 +470,16 @@ fn topic_summaries(
 }
 
 ///|
+/// Hard cap on topic nesting. JSON parsing already has its own nesting limit,
+/// but legacy XML is converted to JSON after parsing, so the conversion path
+/// needs the same bound to avoid recursive stack overflow.
+let max_topic_depth : Int32 = 512
+
+///|
 fn topic_children(
   map : Map[String, @json.Json],
   key : String,
+  depth : Int32,
 ) -> Result[Array[Topic], String] {
   let children = match map.get("children") {
     Some(@json.Object(value)) => value
@@ -484,7 +491,7 @@ fn topic_children(
   }
   let parsed : Array[Topic] = []
   for item in items {
-    match parse_topic(item) {
+    match parse_topic_at(item, depth + 1) {
       Ok(topic) => parsed.push(topic)
       Err(message) => return Err(message)
     }
@@ -493,21 +500,31 @@ fn topic_children(
 }
 
 ///|
-/// Parse one topic object recursively.
+/// Parse one topic object recursively, starting at depth 1.
 pub fn parse_topic(value : @json.Json) -> Result[Topic, String] {
+  parse_topic_at(value, 1)
+}
+
+///|
+fn parse_topic_at(value : @json.Json, depth : Int32) -> Result[Topic, String] {
+  if depth > max_topic_depth {
+    return Err(
+      "topic nesting depth exceeds limit \{max_topic_depth} (found at least \{depth})",
+    )
+  }
   let map = match value {
     @json.Object(value) => value
     _ => return Err("topic is not a JSON object")
   }
-  let children = match topic_children(map, "attached") {
+  let children = match topic_children(map, "attached", depth) {
     Ok(value) => value
     Err(message) => return Err(message)
   }
-  let detached = match topic_children(map, "detached") {
+  let detached = match topic_children(map, "detached", depth) {
     Ok(value) => value
     Err(message) => return Err(message)
   }
-  let summary_children = match topic_children(map, "summary") {
+  let summary_children = match topic_children(map, "summary", depth) {
     Ok(value) => value
     Err(message) => return Err(message)
   }

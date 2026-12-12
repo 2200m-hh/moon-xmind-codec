@@ -45,8 +45,14 @@
 |---|---|---|---|
 | `invalid/traversal.xmind` | 含 `content.json` + `../evil.txt` | 验证 ZIP 路径逃逸拒绝策略 | `556fc5c431af6ee16c29276f15d8bb46bee5f8da9d2f28c8fe73cc520294ca2d` |
 | `invalid/duplicate-content.xmind` | 含两个同名 `content.json` 中央目录条目 | 验证 EOCD 条目数与唯一成员数不一致时被拒绝 | `5268eb94c2009bbcd1a44edd5867b1e208eaf74b6e0f4f9293a439040c6b5fdf` |
+| `invalid/forged-eocd-count.xmind` | EOCD 声明条目数被伪造，隐藏重复成员 | 验证物理条目数、声明数、库唯一数三方一致 | `388d5bf06adb570fd92e154dc4102e2834ef618aec4c7c2e0871f4cec77ecd05` |
+| `invalid/forged-compressed-size.xmind` | 中央目录 `compressed_size` 超出实际数据 | 验证本地头/载荷边界检查先于库分配 | `7d2dff56f6c6361f81678402d0de69faf4c28de3fd2af426e0a861960f47ccbf` |
+| `invalid/raw-backslash.xmind` | 原始成员名 `dir\evil.txt` | 验证反斜杠在 `Fpath` 归一化前被拒绝 | `1153af07a17291839542d8c7b9eb3eb8257ac55831abacefe1eca0e15178cfcc` |
+| `invalid/raw-trailing-space.xmind` | 原始成员名 `foo/.. /evil.txt` | 验证 Windows 尾随空格裁剪不能绕过 `..` 检查 | `66062bab3f84371bdd50aef45003b43f8d82f4b3f803c9c0b431f4b7aa15ca80` |
+| `invalid/raw-nul.xmind` | 原始成员名含 NUL | 验证控制字符在归一化/截断前被拒绝 | `5545ec34dc348791cfd0a8e09c2df3b1d25037f445344572dbdcecf1cfa156e7` |
+| `invalid/legacy-deep-2000.xmind` | 2,000 层嵌套的旧版 `content.xml` | 验证主题嵌套上限，避免递归栈溢出 | `e607ac829860ec72a05f759a0872e84304d2d16103a5fa7667a74e5a2de6ce7f` |
 
-> 该样本是手工构造的恶意输入，不含真实用户数据；仅用于安全回归测试。
+> 以上均为手工构造的恶意/边界输入，不含真实用户数据；仅用于安全回归测试。
 
 ## 重新生成派生变体
 

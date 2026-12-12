@@ -125,7 +125,18 @@ fn has_non_finite(value : @json.Json) -> Bool {
 /// Object keys are sorted by UTF-16 code units, strings are escaped, and all
 /// numbers are rendered through one ECMAScript-compatible Double path so that
 /// equivalent JSON spellings map to the same canonical bytes and fingerprint.
-pub fn canonical_json(value : @json.Json) -> String {
+///
+/// Raises when the tree contains NaN or +/-Infinity; those values have no
+/// RFC 8785 representation and would otherwise serialize as invalid `Infinity`.
+pub fn canonical_json(value : @json.Json) -> String raise {
+  if has_non_finite(value) {
+    fail("non-finite JSON number is not allowed in canonical form")
+  }
+  canonical_json_inner(value)
+}
+
+///|
+fn canonical_json_inner(value : @json.Json) -> String {
   match value {
     Null => "null"
     True => "true"
@@ -138,7 +149,7 @@ pub fn canonical_json(value : @json.Json) -> String {
         if i > 0 {
           out = out + ","
         }
-        out = out + canonical_json(items[i])
+        out = out + canonical_json_inner(items[i])
       }
       out + "]"
     }
@@ -151,7 +162,7 @@ pub fn canonical_json(value : @json.Json) -> String {
           out = out + ","
         }
         let (key, item) = entries[i]
-        out = out + quote_string(key) + ":" + canonical_json(item)
+        out = out + quote_string(key) + ":" + canonical_json_inner(item)
       }
       out + "}"
     }
@@ -183,6 +194,6 @@ pub fn canonical_digest(text : String) -> Result[String, String] {
   if has_non_finite(value) {
     return Err("non-finite JSON number is not allowed in canonical form")
   }
-  let canonical = canonical_json(value)
+  let canonical = canonical_json_inner(value)
   Ok(sha256_hex(@utf8.encode(canonical)))
 }

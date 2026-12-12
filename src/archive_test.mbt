@@ -102,3 +102,25 @@ test "physical central directory count is enforced" {
   let message = reject_error("fixtures/invalid/duplicate-content.xmind")
   assert_true(message.contains("duplicate member names are not allowed"))
 }
+
+///|
+test "raw ZIP names are rejected before Fpath normalization" {
+  let paths = [
+    "fixtures/invalid/raw-backslash.xmind", "fixtures/invalid/raw-trailing-space.xmind",
+    "fixtures/invalid/raw-nul.xmind",
+  ]
+  for path in paths {
+    let message = reject_error(path)
+    assert_true(message.contains("unsafe member"))
+  }
+}
+
+///|
+test "legacy XML topic nesting is bounded" {
+  let bytes = @fs.read_file_to_bytes("fixtures/invalid/legacy-deep-2000.xmind")
+  let message = match @moon-xmind-codec.load_document(bytes) {
+    Ok(_) => "no-error"
+    Err(message) => message
+  }
+  assert_true(message.contains("legacy topic nesting depth"))
+}

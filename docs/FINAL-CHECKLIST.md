@@ -1,18 +1,18 @@
-# W4 冻结检查清单
+# 提交前检查清单
 
-**目标**：T-72h 冻结代码与材料，之后只做事实校对，不再扩功能。
+**目标**：发布/提交前冻结代码与材料，只做事实校对，不再扩功能。
 
 ## 1. 代码与 CI
 
 - [x] `moon check --deny-warn`
 - [x] `moon fmt --check`
-- [x] `moon test --target js --deny-warn`（43/43）
+- [x] `moon test --target js --deny-warn`（47/47）
 - [x] `git diff --check`
-- [x] `python scripts/stats.py`（2,634 / 2,171）
+- [x] `python scripts/stats.py`（2,816 / 2,304）
 - [x] `python scripts/check_links.py`
 - [x] `bash scripts/demo.sh` 可离线跑通
-- [x] GitHub Actions 最新 run success
-- [ ] 发布 tag（可选，建议 `v0.1.0-w2`；由本人决定）
+- [ ] 推送后确认 GitHub Actions 最新 run success
+- [ ] 发布 tag（可选，建议 `v0.1.0`；由本人决定）
 
 ## 2. 材料
 
@@ -40,8 +40,8 @@ git status --porcelain
 要求：
 
 - `git status` 干净；
-- HEAD 与 `origin/main` 一致；
-- README/正文/证据索引三处数字一致（43、2,171、2,634）；
+- HEAD 与推送分支（如 `origin/fix/review-p0`）一致；
+- README/正文/证据索引三处数字一致（47、2,304、2,816）；
 - 不出现「首个/唯一/全版本兼容/保证获奖」。
 
 ## 4. 明确不做的

@@ -300,6 +300,26 @@ fn legacy_sheet_to_json(sheet : XmlNode) -> Result[@json.Json, String] {
 }
 
 ///|
+/// Count topic nesting iteratively before conversion. `legacy_topic_to_json`
+/// and `parse_topic` are recursive; a 2,000-level XML tree would otherwise
+/// overflow the JS stack in the adapter or the shared model.
+fn legacy_topic_depth(root : XmlNode) -> Int32 {
+  let stack : Array[(XmlNode, Int32)] = [(root, 0)]
+  let mut deepest = 0
+  while stack.length() > 0 {
+    let (node, depth) = stack.pop().unwrap()
+    let next_depth = if node.name == "topic" { depth + 1 } else { depth }
+    if next_depth > deepest {
+      deepest = next_depth
+    }
+    for child in node.children {
+      stack.push((child, next_depth))
+    }
+  }
+  deepest
+}
+
+///|
 /// Convert a legacy `content.xml` document into the shared JSON projection and
 /// parse it with the same sheet/topic model as modern files.
 pub fn parse_legacy_document(input : String) -> Result[Document, String] {
@@ -309,6 +329,12 @@ pub fn parse_legacy_document(input : String) -> Result[Document, String] {
   }
   if root.name != "xmap-content" {
     return Err("legacy content.xml root is not xmap-content")
+  }
+  let depth = legacy_topic_depth(root)
+  if depth > max_topic_depth {
+    return Err(
+      "legacy topic nesting depth exceeds limit \{max_topic_depth} (found at least \{depth})",
+    )
   }
   let sheets : Array[@json.Json] = []
   for sheet in root.children {

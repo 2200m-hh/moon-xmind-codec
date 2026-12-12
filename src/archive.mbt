@@ -104,6 +104,7 @@ pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
   // names. Physical bounds are validated with unsigned arithmetic so declared
   // sizes like 0xFFFFFFF0 cannot become negative Int32 allocation lengths.
   let physical = scan_central_directory(bytes)
+  validate_physical_names(physical)
   validate_local_headers(bytes, physical)
   let declared = eocd_entry_count(bytes)
   let duplicates = duplicate_physical_names(physical)

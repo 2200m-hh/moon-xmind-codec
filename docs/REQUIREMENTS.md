@@ -44,15 +44,15 @@ MoonBit365 的定位是**赛事 Token / AI API 额度**：
 - **库**：`src/` 下的 MoonBit 包，供其他 MoonBit 程序调用。
 - **CLI**：`src/cmd`，四个命令：`inspect` / `fingerprint` / `check` / `markdown`。
 - **可运行示例**：`fixtures/` 离线样本 + `scripts/demo.sh`。
-- **可维护性**：29 个测试、CI、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`。
+- **可维护性**：47 个测试、CI、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`。
 
 ## 4. 和官方验收标准的对应
 
 | 官方要求 | 本项目证据 |
 |---|---|
-| MoonBit 为主 | 有效非测试源码 2,171 行；核心读写/指纹/模型/CLI 均为 MoonBit |
-| 仓库公开、连续提交 | https://github.com/2200m-hh/moon-xmind-codec；P0→W1→W2→W3/W4 连续提交 |
-| 能够运行：README、示例、测试 | `README.md`、`scripts/demo.sh`、`moon test` 43/43 |
+| MoonBit 为主 | 有效非测试源码 2,304 行；核心读写/指纹/模型/CLI 均为 MoonBit |
+| 仓库公开、连续提交 | https://github.com/2200m-hh/moon-xmind-codec；从首个实现提交到当前版本持续迭代 |
+| 能够运行：README、示例、测试 | `README.md`（含安装/源码构建）、`scripts/demo.sh`、`moon test` 47/47 |
 | 已有项目需本期实质新增 | 本项目从 0 新建；`b2dfbcd` 起全部为本期提交 |
 | 开源合规 | MIT；第三方依赖/样本来源许可证见 `README.md` 与 `fixtures/README.md` |
 | AI 可解释 | `docs/AI-USAGE.md`：AI 参与范围、本人负责范围、AI 失误与修正 |

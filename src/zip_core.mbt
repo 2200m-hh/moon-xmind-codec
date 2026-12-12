@@ -45,6 +45,91 @@ fn has_parent_segment(name : String) -> Bool {
 }
 
 ///|
+/// Windows strips trailing spaces and dots from path segments. A segment such
+/// as `.. ` therefore becomes `..` on disk; trim them before policy checks.
+fn trim_trailing_space_or_dot(value : String) -> String {
+  let mut end = value.length()
+  while end > 0 {
+    let ch = value[end - 1:end]
+    if ch == " " || ch == "." {
+      end = end - 1
+    } else {
+      break
+    }
+  }
+  value[0:end].to_owned()
+}
+
+///|
+/// Check a raw central-directory name before `@fpath.Fpath` normalizes it.
+///
+/// The library normalizes `\` to `/`, truncates at NUL and may trim trailing
+/// spaces/dots. Checking only the normalized name lets those raw forms pass;
+/// this validator applies the same policy to the bytes the ZIP actually
+/// contains.
+fn raw_name_issue(name : String) -> String? {
+  if name.length() == 0 {
+    return Some("empty member name")
+  }
+  if name.has_prefix("/") {
+    return Some("absolute path")
+  }
+  if is_drive_prefixed(name) {
+    return Some("drive-letter path")
+  }
+  if name.contains("\\") {
+    return Some("backslash in member name")
+  }
+  if name.contains(":") {
+    return Some("colon in member name")
+  }
+  for ch in name {
+    if ch.to_int() < 0x20 {
+      return Some("control character in member name")
+    }
+  }
+  let segments : Array[String] = []
+  for segment in name.split("/") {
+    segments.push(segment.to_owned())
+  }
+  for i = 0; i < segments.length(); i = i + 1 {
+    let segment = segments[i]
+    if segment == "" {
+      // A single trailing slash denotes a directory; interior empty segments
+      // and empty names are ambiguous and rejected.
+      if i == segments.length() - 1 && name.has_suffix("/") {
+        continue
+      }
+      return Some("empty path segment")
+    }
+    if segment == "." || segment == ".." {
+      return Some("parent-directory segment")
+    }
+    let trimmed = trim_trailing_space_or_dot(segment)
+    if trimmed != segment {
+      return Some("trailing space or dot in path segment")
+    }
+    if trimmed == "." || trimmed == ".." {
+      return Some("parent-directory segment")
+    }
+  }
+  None
+}
+
+///|
+/// Validate raw names from the physical central directory. This runs before
+/// the ZIP library can normalize names, so a backslash/NUL/trailing-space
+/// spelling cannot reach the normalized-name validator.
+pub fn validate_physical_names(entries : Array[PhysicalEntry]) -> Unit raise {
+  for entry in entries {
+    match raw_name_issue(entry.name) {
+      Some(reason) => fail("unsafe member \{entry.name}: \{reason}")
+      None => ()
+    }
+  }
+}
+
+///|
 fn entry_uncompressed_size(entry : @member.Member) -> Int32 {
   match entry.kind() {
     @member.File(file) => file.decompressed_size().to_int()
