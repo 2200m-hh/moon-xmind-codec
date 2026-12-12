@@ -96,8 +96,14 @@ pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
   assert_safe_archive(archive)
   let unique = archive.member_count()
   if declared != unique {
+    let names = duplicate_central_names(bytes)
+    let detail = if names.is_empty() {
+      "names unavailable"
+    } else {
+      names.join(", ")
+    }
     fail(
-      "central directory declares \{declared} entries but archive exposes \{unique} unique names; duplicate member names are not allowed",
+      "central directory declares \{declared} entries but archive exposes \{unique} unique names; duplicate member names are not allowed: \{detail}",
     )
   }
   let format = if has_member(archive, "content.json") {

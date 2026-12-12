@@ -12,8 +12,8 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 8 个 | `scripts/stats.py` |
-| 原始非测试行 | 2,427 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **2,031** | `scripts/stats.py` |
+| 原始非测试行 | 2,489 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **2,086** | `scripts/stats.py` |
 | 测试 | **34/34 通过** | `moon test --target js --deny-warn` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
 | 派生变体 | 14 个 | `fixtures/generated/` |
@@ -45,7 +45,7 @@ $ moon test --target js --deny-warn
 Total tests: 33, passed: 33, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   2427    2031
+TOTAL   2489    2086
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79...955f66

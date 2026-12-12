@@ -76,6 +76,7 @@ test "reject duplicate member names declared in central directory" {
   let bytes = @fs.read_file_to_bytes("fixtures/invalid/duplicate-content.xmind")
   let message = load_error(bytes)
   assert_true(message.contains("duplicate member names are not allowed"))
+  assert_true(message.contains("content.json"))
 }
 
 ///|
