@@ -50,9 +50,9 @@ MoonBit365 的定位是**赛事 Token / AI API 额度**：
 
 | 官方要求 | 本项目证据 |
 |---|---|
-| MoonBit 为主 | 有效非测试源码 2,101 行；核心读写/指纹/模型/CLI 均为 MoonBit |
+| MoonBit 为主 | 有效非测试源码 2,070 行；核心读写/指纹/模型/CLI 均为 MoonBit |
 | 仓库公开、连续提交 | https://github.com/2200m-hh/moon-xmind-codec；P0→W1→W2→W3/W4 连续提交 |
-| 能够运行：README、示例、测试 | `README.md`、`scripts/demo.sh`、`moon test` 38/38 |
+| 能够运行：README、示例、测试 | `README.md`、`scripts/demo.sh`、`moon test` 40/40 |
 | 已有项目需本期实质新增 | 本项目从 0 新建；`b2dfbcd` 起全部为本期提交 |
 | 开源合规 | MIT；第三方依赖/样本来源许可证见 `README.md` 与 `fixtures/README.md` |
 | AI 可解释 | `docs/AI-USAGE.md`：AI 参与范围、本人负责范围、AI 失误与修正 |
