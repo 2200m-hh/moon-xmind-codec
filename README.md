@@ -2,9 +2,9 @@
 
 [![ci](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml/badge.svg)](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml)
 
-MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0 验收候选）。
+MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0，已发布到 mooncakes.io）。
 
-> 状态：v0.1.0 验收候选。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验（含原始成员名、真实解压长度与 CRC-32 的体积限制），对现代版与旧版均生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。完整样式/主题保留与更完整的兼容矩阵仍在开发中；已知限制见文末。
+> 状态：v0.1.0 已发布（`moon add 2200m-hh/moon-xmind-codec`）。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验（含原始成员名、真实解压长度与 CRC-32 的体积限制），对现代版与旧版均生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。完整样式/主题保留与更完整的兼容矩阵仍在开发中；已知限制见文末。
 
 ## 为什么做
 
@@ -49,13 +49,13 @@ node _build/js/debug/build/cmd/cmd.js check fixtures/legacy/demo.xmind
 
 ### 作为 MoonBit 库
 
-Mooncakes 包发布后可使用：
+已发布到 mooncakes.io（`2200m-hh/moon-xmind-codec@0.1.0`）：
 
 ```bash
 moon add 2200m-hh/moon-xmind-codec
 ```
 
-当前仓库尚未发布到 Mooncakes；验收阶段请使用上面的源码构建方式。库入口为 `src/lib.mbt`，主要 API 见各 `src/*.mbt` 的 `pub fn`；运行 `moon info` 可生成接口摘要。
+库入口为 `src/lib.mbt`，主要 API 见各 `src/*.mbt` 的 `pub fn`；运行 `moon info` 可生成接口摘要。
 
 ## 快速开始
 

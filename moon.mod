@@ -8,6 +8,8 @@ license = "MIT"
 
 description = "A MoonBit codec and deterministic fingerprint toolkit for .xmind files"
 
+readme = "README.md"
+
 repository = "https://github.com/2200m-hh/moon-xmind-codec"
 
 keywords = [ "xmind", "mindmap", "codec", "json", "fingerprint" ]

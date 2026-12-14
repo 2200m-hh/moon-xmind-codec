@@ -13,7 +13,7 @@
 | 5 | CI 覆盖检查、构建、测试 | 通过（`Build` 步骤本轮补入） | `ci.yml`：`moon check` → `moon build` → `moon test` |
 | 6 | 至少一个可运行示例或最小样例 | 通过 | `README.md` 快速开始的 5 条 `moon run`；`scripts/demo.sh` 一键离线演示 |
 | 7 | 完整测试覆盖核心路径 | 通过 | `moon test --target js --deny-warn` 47/47 |
-| 8 | 发布到 mooncakes.io | **未完成** | `moon search moon-xmind-codec` 无结果；本地 `moon whoami` 未登录 |
+| 8 | 发布到 mooncakes.io | 通过（2026-12-14） | `moon search moon-xmind-codec` 返回 `2200m-hh/moon-xmind-codec@0.1.0` |
 | 9 | OSI 认可许可证 | 通过 | MIT（`LICENSE`、`moon.mod` 的 `license = "MIT"`） |
 
 ## 1. 代码与 CI
