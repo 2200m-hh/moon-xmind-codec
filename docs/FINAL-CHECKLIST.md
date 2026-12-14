@@ -2,9 +2,24 @@
 
 **目标**：发布/提交前冻结代码与材料，只做事实校对，不再扩功能。
 
+## 0. 官方验收 9 条对照
+
+| # | 要求 | 状态 | 依据 |
+| --- | --- | --- | --- |
+| 1 | MoonBit 为主要实现语言，moonc ≥ `1.0.0-rc1` | 代码满足；CI 用最新工具链（moonc `v1.0.0-rc2`） | `src/*.mbt` 全为 MoonBit；`.github/workflows/ci.yml` 打印 `moon version --all` |
+| 2 | GitHub 公开、提交记录清晰 | 通过 | `https://github.com/2200m-hh/moon-xmind-codec`，34 个提交 |
+| 3 | 源码结构清晰、能完成声明功能 | 通过 | `src/` 按 zip / archive / model / canonical / markdown / diff 拆分 |
+| 4 | README：目标、安装、用法、示例、可复现 | 通过 | `README.md` 的「为什么做 / 安装 / 快速开始 / 已验证事实」 |
+| 5 | CI 覆盖检查、构建、测试 | 通过（`Build` 步骤本轮补入） | `ci.yml`：`moon check` → `moon build` → `moon test` |
+| 6 | 至少一个可运行示例或最小样例 | 通过 | `README.md` 快速开始的 5 条 `moon run`；`scripts/demo.sh` 一键离线演示 |
+| 7 | 完整测试覆盖核心路径 | 通过 | `moon test --target js --deny-warn` 47/47 |
+| 8 | 发布到 mooncakes.io | **未完成** | `moon search moon-xmind-codec` 无结果；本地 `moon whoami` 未登录 |
+| 9 | OSI 认可许可证 | 通过 | MIT（`LICENSE`、`moon.mod` 的 `license = "MIT"`） |
+
 ## 1. 代码与 CI
 
 - [x] `moon check --deny-warn`
+- [x] `moon build --target js --deny-warn`
 - [x] `moon fmt --check`
 - [x] `moon test --target js --deny-warn`（47/47）
 - [x] `git diff --check`

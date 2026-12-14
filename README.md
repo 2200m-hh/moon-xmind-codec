@@ -37,7 +37,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0 验收候�
 
 ### 从源码构建 CLI（当前验收候选）
 
-先安装 MoonBit 工具链（安装说明见 <https://www.moonbitlang.com/download>），确认 `moon version` 可用；JS 后端需要 Node.js。
+先安装 MoonBit 工具链（安装说明见 <https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc1`**（用 `moon version --all` 查看），确认 `moon version` 可用；JS 后端需要 Node.js。
 
 ```bash
 git clone https://github.com/2200m-hh/moon-xmind-codec.git
