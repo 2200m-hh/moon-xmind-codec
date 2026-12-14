@@ -92,6 +92,8 @@ exit=1
 - run 47995684828（`45a44a0`）：文档提交，全部 success。
 - run 47996389311（`f764ece`）：事实卡片/检查清单提交，全部 success。
 - run 48939042151（`0079e8f`）：原始成员名、深 XML 与 `canonical_json` 修复，全部 success。
+- run 49252914185（`eefff84`）：`ci.yml` 增加 `Build` 步骤后，`Check` / `Build` / `Format` / `Test` 全部 success。
+- run 49256637408（`63b817b`）：发布与文档同步提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
@@ -100,3 +102,19 @@ exit=1
 - 没有「全版本兼容」结论；兼容矩阵只覆盖列出的样本。
 - 旧版 XML 指纹：先投影为统一 JSON 树再 canonical SHA-256；`archive_test.mbt` 中「legacy fingerprint is deterministic and content based」验证稳定 64 位十六进制且与现代化样本不同。
 - 没有性能基准；当前不声称吞吐/内存优势。
+
+## 7. 跨环境复现（2026-12-14）
+
+换一台干净的 Linux 机器、装官方最新工具链、重新 clone 公开仓库，确认结果不依赖原来的开发机：
+
+- 工具链：`moon 0.1.20261207`、`moonc v1.0.0-rc2 (2026-12-04)`
+- 提交：`63b817b`
+- `moon check --deny-warn`：通过。
+- `moon build --target js --deny-warn`：通过，产物 `_build/js/debug/build/cmd/cmd.js`。
+- `moon test --target js --deny-warn`：47/47 通过。
+- `moon fmt --check`：通过。
+- `moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind`：`digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66`，与 README 记录一致。
+- `moon run src/cmd --target js -- check fixtures/legacy/demo.xmind`：`check: PASS format=content.xml sheets=2 topics=15 relationships=1`。
+- `moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind`：`check: FAIL ... unsafe member ../evil.txt: parent-directory segment`。
+
+结论：满足「moonc 不低于 1.0.0-rc1」，且构建、测试与示例输出在另一台机器上逐项一致。
