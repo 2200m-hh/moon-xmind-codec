@@ -23,7 +23,7 @@ exit=1
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
 
 == 5. path traversal is rejected (expected non-zero exit) ==
-check: FAIL Failure(src/zip_core.mbt:116:5-116:32@2200m-hh/moon-xmind-codec FAILED: unsafe member ../evil.txt: parent-directory segment)
+check: FAIL Failure: src/zip_core.mbt:126:23-126:69@2200m-hh/moon-xmind-codec FAILED: unsafe member ../evil.txt: parent-directory segment
 exit=1
 
 == 6. Markdown export with explicit loss report ==

@@ -3,7 +3,7 @@
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
 **分支**：`main`
 **代码证据提交**：以 `main` HEAD 为准；本文件随代码同提交更新。
-**快照时间**：2026-12-12
+**快照时间**：2026-12-22
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
 
@@ -25,7 +25,7 @@
 | 声明 | 代码 | 测试 | 命令/输出 |
 |---|---|---|---|
 | 识别现代 `content.json` 与旧版 `content.xml`；JSON 优先 | `src/archive.mbt` | `archive_test.mbt::modern package is detected as content.json`；`::legacy package is detected as content.xml` | `inspect` 输出 `format=content.json` / `format=content.xml` |
-| 同内容不同 ZIP 打包/成员/键序 → 同一指纹 | `src/canonical.mbt`、`src/archive.mbt` | `archive_test.mbt::fingerprint is invariant across zip compression levels`；`::fingerprint ignores zip metadata and JSON key order` | 4 个变体均输出 `e146142b...64b22` |
+| 同内容不同 ZIP 打包/成员/键序 → 同一指纹 | `src/canonical.mbt`、`src/archive.mbt` | `archive_test.mbt::fingerprint is invariant across zip compression levels`；`::fingerprint ignores zip metadata and JSON key order` | 5 个变体（deflate-1 / deflate-9 / stored / extra-member / reordered）均输出 `e146142b...64b22` |
 | 内容改一个标题 → 指纹变化 | `src/canonical.mbt` | `archive_test.mbt::fingerprint changes when title changes` | `minimal-changed` 输出 `f7039b6f...87123` |
 | 拒绝 `../` 路径逃逸 | `src/zip_core.mbt` | `model_test.mbt::reject parent-directory member` | `check: FAIL ... parent-directory segment`，exit 1 |
 | 拒绝原始名中的反斜杠/NUL/尾随空格 | `src/zip_core.mbt::validate_physical_names` | `archive_test.mbt::raw ZIP names are rejected before Fpath normalization` | `check: FAIL unsafe member ...`，exit 1 |
@@ -40,7 +40,7 @@
 | Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
 | 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode） | 4 个现代样本与 Python 参考逐字节一致 |
-| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 47994649564、run 47996389311 |
+| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 49258604280（`34334d7`）及更早 run 47994649564、run 47996389311 |
 
 ## 3. 关键命令输出
 
@@ -59,6 +59,7 @@ check: PASS format=content.xml sheets=2 topics=15 relationships=1
 
 $ moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
 diff: 5 change(s)
+~ topic Roadmap / Roadmap / Q2 notes: (none) -> [Q2 notes for the diff demo.]
 - topic Roadmap / Roadmap / Q2 / Payment
 + topic Roadmap / Roadmap / Q2 / Refund
 + topic Roadmap / Roadmap / Q3
@@ -94,6 +95,7 @@ exit=1
 - run 48939042151（`0079e8f`）：原始成员名、深 XML 与 `canonical_json` 修复，全部 success。
 - run 49252914185（`eefff84`）：`ci.yml` 增加 `Build` 步骤后，`Check` / `Build` / `Format` / `Test` 全部 success。
 - run 49256637408（`63b817b`）：发布与文档同步提交，全部 success。
+- run 49258604280（`34334d7`）：rc2 跨环境复现记录，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
@@ -118,3 +120,5 @@ exit=1
 - `moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind`：`check: FAIL ... unsafe member ../evil.txt: parent-directory segment`。
 
 结论：满足「moonc 不低于 1.0.0-rc1」，且构建、测试与示例输出在另一台机器上逐项一致。
+
+2026-12-22 复核（`34334d7`）：新鲜 clone 重跑 `moon check --deny-warn`、`moon build --target js --deny-warn`、`moon fmt --check`、`moon test --target js --deny-warn`（47/47）、`python3 scripts/stats.py`（2,816 / 2,304）、`python3 scripts/check_links.py`（PASS）、`bash scripts/demo.sh` 全部通过；4 个现代样本指纹与 Python 参考实现一致；mooncakes 0.1.0 包的 `src/` 与本仓库逐字节一致；在全新 MoonBit 工程中 `moon add 2200m-hh/moon-xmind-codec@0.1.0` 后 `moon check --deny-warn` 通过。

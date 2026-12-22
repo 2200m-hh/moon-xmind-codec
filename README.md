@@ -35,7 +35,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0，已发�
 
 ## 安装
 
-### 从源码构建 CLI（当前验收候选）
+### 从源码构建 CLI（可选）
 
 先安装 MoonBit 工具链（安装说明见 <https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc1`**（用 `moon version --all` 查看），确认 `moon version` 可用；JS 后端需要 Node.js。
 
@@ -72,7 +72,7 @@ moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/gene
 预期输出（路径随机器变化）：
 
 ```text
-path=fixtures/modern/real-app-fixture.xmind format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
+path=fixtures/modern/real-app-fixture.xmind format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
 4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
 # Relations

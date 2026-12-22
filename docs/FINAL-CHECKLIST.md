@@ -7,7 +7,7 @@
 | # | 要求 | 状态 | 依据 |
 | --- | --- | --- | --- |
 | 1 | MoonBit 为主要实现语言，moonc ≥ `1.0.0-rc1` | 代码满足；CI 用最新工具链（moonc `v1.0.0-rc2`） | `src/*.mbt` 全为 MoonBit；`.github/workflows/ci.yml` 打印 `moon version --all` |
-| 2 | GitHub 公开、提交记录清晰 | 通过 | `https://github.com/2200m-hh/moon-xmind-codec`，34 个提交 |
+| 2 | GitHub 公开、提交记录清晰 | 通过 | `https://github.com/2200m-hh/moon-xmind-codec`，38 个提交 |
 | 3 | 源码结构清晰、能完成声明功能 | 通过 | `src/` 按 zip / archive / model / canonical / markdown / diff 拆分 |
 | 4 | README：目标、安装、用法、示例、可复现 | 通过 | `README.md` 的「为什么做 / 安装 / 快速开始 / 已验证事实」 |
 | 5 | CI 覆盖检查、构建、测试 | 通过（`Build` 步骤本轮补入） | `ci.yml`：`moon check` → `moon build` → `moon test` |
@@ -26,7 +26,7 @@
 - [x] `python scripts/stats.py`（2,816 / 2,304）
 - [x] `python scripts/check_links.py`
 - [x] `bash scripts/demo.sh` 可离线跑通
-- [x] GitHub Actions 在 `main` 上通过（代码提交 run 48939042151）
+- [x] GitHub Actions 在 `main` 上通过（2026-12-14 记录：run 49258604280、提交 34334d7；后续以 Actions 页为准）
 - [ ] 发布 tag（可选，建议 `v0.1.0`；由本人决定）
 
 ## 2. 材料
@@ -37,9 +37,9 @@
 - [x] `docs/DEMO.md` + `docs/demo-output.txt`
 - [x] `docs/QA.md`
 - [x] `docs/FACTS.md`（事实卡片）
-- [ ] 一页申报正文（**本人写**；骨架见 `docs/APPLICATION-SKELETON.md`）
+- [x] 一页申报正文（已提交并通过初审，通知截图存档；正文不入仓库）
 - [ ] 三分钟录屏（脚本已备；录屏由本人完成）
-- [ ] 报名表/截止日期/提交入口核对（本人）
+- [x] 报名表已提交并通过初审（后续官方通知由本人跟进）
 
 ## 3. 提交前最后一遍
 
