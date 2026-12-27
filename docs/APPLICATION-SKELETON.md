@@ -26,7 +26,7 @@
 
 | 差异 | 证据 |
 |---|---|
-| 内容指纹不是文件哈希：同内容 4 种 ZIP 打包指纹相同 | `docs/EVIDENCE.md` 指纹不变量 |
+| 内容指纹不是文件哈希：同内容 5 种 ZIP 打包指纹相同 | `docs/EVIDENCE.md` 指纹不变量 |
 | 跨版本：现代 JSON + 旧版 XML 同一模型 | `fixtures/legacy/demo.xmind`，`check: PASS format=content.xml` |
 | 往返有边界：Markdown 导出明确列 `# LOSS:` | `docs/DEMO.md` 第 6 步 |
 | ZIP 安全：拒绝 `../` 逃逸，可接 CI 退出码 | `check: FAIL ... parent-directory segment` |

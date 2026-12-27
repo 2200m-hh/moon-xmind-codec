@@ -60,11 +60,11 @@ moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmi
 # # LOSS: summary child topics ...
 ```
 
-## 录屏备用
+## 录屏备用（可选）
 
-1. 提前跑 `bash scripts/demo.sh > docs/demo-output.txt`，把输出留档（已含 `diff` 步骤）。
-2. 录屏只录终端 + 这份脚本，不依赖现场网络、不打开 XMind。
-3. 若现场 MoonBit 环境异常，直接播放录屏；不要现场重装工具链。
+1. 2026-12-27 官方验收指南只验收 GitHub 仓库快照，不要求另行提交录屏。
+2. 如需自行留存演示，提前跑 `bash scripts/demo.sh > docs/demo-output.txt`，只录终端 + 这份脚本，不依赖现场网络、不打开 XMind。
+3. 若现场 MoonBit 环境异常，可直接展示 `docs/demo-output.txt`；不要现场重装工具链。
 
 ## 不要说的话
 
