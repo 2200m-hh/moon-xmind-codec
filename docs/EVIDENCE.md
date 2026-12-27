@@ -3,7 +3,7 @@
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
 **分支**：`main`
 **代码证据提交**：以 `main` HEAD 为准；本文件随代码同提交更新。
-**快照时间**：2026-12-22
+**快照时间**：2026-12-27
 
 > 原则：每条 README/申报声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
 
@@ -96,6 +96,7 @@ exit=1
 - run 49252914185（`eefff84`）：`ci.yml` 增加 `Build` 步骤后，`Check` / `Build` / `Format` / `Test` 全部 success。
 - run 49256637408（`63b817b`）：发布与文档同步提交，全部 success。
 - run 49258604280（`34334d7`）：rc2 跨环境复现记录，全部 success。
+- run 51037738602（`c8f3302`）：文档核对提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 
 ## 6. 不构成证据的内容
@@ -119,6 +120,8 @@ exit=1
 - `moon run src/cmd --target js -- check fixtures/legacy/demo.xmind`：`check: PASS format=content.xml sheets=2 topics=15 relationships=1`。
 - `moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind`：`check: FAIL ... unsafe member ../evil.txt: parent-directory segment`。
 
-结论：满足「moonc 不低于 1.0.0-rc1」，且构建、测试与示例输出在另一台机器上逐项一致。
+结论：2026-12-14 复现时满足当时要求，且构建、测试与示例输出在另一台机器上逐项一致。
 
 2026-12-22 复核（`34334d7`）：新鲜 clone 重跑 `moon check --deny-warn`、`moon build --target js --deny-warn`、`moon fmt --check`、`moon test --target js --deny-warn`（47/47）、`python3 scripts/stats.py`（2,816 / 2,304）、`python3 scripts/check_links.py`（PASS）、`bash scripts/demo.sh` 全部通过；4 个现代样本指纹与 Python 参考实现一致；mooncakes 0.1.0 包的 `src/` 与本仓库逐字节一致；在全新 MoonBit 工程中 `moon add 2200m-hh/moon-xmind-codec@0.1.0` 后 `moon check --deny-warn` 通过。
+
+2026-12-27 rc3 复核（`c8f3302`）：按官方最新验收指南升级到 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9 (2026-12-22)` 后，重跑 `moon check --deny-warn`、`moon build --target js --deny-warn`、`moon fmt --check`、`moon test --target js --deny-warn`（47/47）、`python3 scripts/stats.py`（2,816 / 2,304）、`python3 scripts/check_links.py`（PASS）、`bash scripts/demo.sh`（与 `docs/demo-output.txt` 逐字节一致）全部通过；`inspect` 与旧版 `check` 输出不变；另运行 `moon test --target all --deny-warn`，wasm / wasm-gc / js / native 四个后端均为 47/47。满足「moonc 不低于 1.0.0-rc3」。
