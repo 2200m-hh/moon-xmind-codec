@@ -37,7 +37,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0，已发�
 
 ### 从源码构建 CLI（可选）
 
-先安装 MoonBit 工具链（安装说明见 <https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc1`**（用 `moon version --all` 查看），确认 `moon version` 可用；JS 后端需要 Node.js。
+先安装 MoonBit 工具链（安装说明见 <https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc3`**（当前已在 `v1.0.0-rc3+59b6157b9` 验证；用 `moon version --all` 查看），确认 `moon version` 可用；JS 后端需要 Node.js。
 
 ```bash
 git clone https://github.com/2200m-hh/moon-xmind-codec.git
@@ -93,7 +93,7 @@ diff: 5 change(s)
 
 一键离线演示：`bash scripts/demo.sh`；输出留档见 `docs/demo-output.txt`。
 
-## 已验证事实（2026-12-12）
+## 已验证事实（2026-12-12 初测，2026-12-27 rc3 复核）
 
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
@@ -104,12 +104,13 @@ diff: 5 change(s)
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
 - 真实现代样本 `real-app-fixture.xmind` 含 `content.json` + 占位 `content.xml` + `metadata.json` + `manifest.json` + 缩略图，`metadata.json` 记录 creator `Vana 26.02.04171`；旧版 `demo.xmind` 只含 `content.xml`、`styles.xml`、`comments.xml`，`content.xml` 为 xmap 2.0。
+- 2026-12-27 在 `moonc v1.0.0-rc3+59b6157b9` 下复核：`moon check` / `moon build --target js` / `moon fmt --check` / `moon test --target js`（47/47）全部通过，`scripts/demo.sh` 输出与 `docs/demo-output.txt` 逐字节一致；`moon test --target all` 在 wasm / wasm-gc / js / native 四个后端均为 47/47。
 
 ## 材料
 
 - [兼容矩阵](docs/COMPATIBILITY.md)：样本级支持/未支持/未验证边界。
 - [证据索引](docs/EVIDENCE.md)：每条声明 → 代码 → 测试 → 命令。
-- [三分钟演示](docs/DEMO.md)：离线脚本、预期输出、备用录屏。
+- [三分钟演示](docs/DEMO.md)：离线脚本、预期输出与演示步骤（验收不要求录屏）。
 - [一页申报骨架](docs/APPLICATION-SKELETON.md)：**不是正文，需本人改写**。
 - [需求→软件](docs/REQUIREMENTS.md)：真实需求、用户故事与官方验收标准对应。
 - [AI 使用说明](docs/AI-USAGE.md)：AI 参与范围、本人负责范围、失误与修正。
