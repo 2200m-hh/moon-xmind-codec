@@ -5,7 +5,7 @@
 
 用 MoonBit 编写的 `.xmind` 工具库与命令行工具：读取、结构校验、确定性内容指纹、主题树与元数据解析、Markdown 双向转换、结构化 diff、原生 `.xmind` 写回，以及零外部 import 的 `wasm-gc` 浏览器演示。
 
-> **版本说明**：本仓库 `main` 对应 `0.3.0`，在 `0.2.0` 的语义 Linter、资源保留写回与 Web 工作台之上新增**确定性语义自动修复（`fix` 库 API + CLI）**：重复 sheet/topic/relationship id 的后续出现者改名 `<id>~N`（首次保留原 id）、重复 label 去重保序、删除悬空 relationship、删除越界 boundary、删除非法 summary range / 悬空 summary topic；`empty-title` 等 Warning 留人工处理；修复保留未知 JSON 字段与 `resources/`/`Thumbnails/`/`attachments/` 资源成员，且对已修复输出幂等。`mooncakes.io` 已发布 `0.1.0`、`0.2.0`（`0.3.0` 发布后同步此句），可直接 `moon add 2200m-hh/moon-xmind-codec` 使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
+> **版本说明**：本仓库 `main` 对应 `0.3.0`，在 `0.2.0` 的语义 Linter、资源保留写回与 Web 工作台之上新增**确定性语义自动修复（`fix` 库 API + CLI）**：重复 sheet/topic/relationship id 的后续出现者改名 `<id>~N`（首次保留原 id）、重复 label 去重保序、删除悬空 relationship、删除越界 boundary、删除非法 summary range / 悬空 summary topic；`empty-title` 等 Warning 留人工处理；修复保留未知 JSON 字段与 `resources/`/`Thumbnails/`/`attachments/` 资源成员，且对已修复输出幂等。`mooncakes.io` 已发布 `0.1.0`、`0.2.0` 与 `0.3.0`，可直接 `moon add 2200m-hh/moon-xmind-codec@0.3.0` 使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
 
 ## 功能一览
 
@@ -31,7 +31,7 @@
 moon add 2200m-hh/moon-xmind-codec
 ```
 
-> `mooncakes.io` 当前可检索到的发布版本为 `0.2.0`，包含 Linter、资源保留写回与 Web 工作台；`main` 上的 `0.3.0` 新增自动修复 `fix`，也可按下节从源码构建。
+> `mooncakes.io` 当前可检索到的发布版本为 `0.3.0`，包含 Linter、资源保留写回、Web 工作台与自动修复 `fix`；也可按下节从源码构建。
 
 ### 从源码构建（仓库最新版本）
 
@@ -217,7 +217,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - ZIP 安全在归一化前检查原始成员名并做物理结构校验；资源上限为 4,096 成员 / 单成员 16 MiB / 总计 64 MiB，解压在到达上限前按块中止（不先完整膨胀）；不支持加密 ZIP、ZIP64 与系统性非 UTF-8 文件名模糊测试。
 - 主题嵌套上限 512 层；Markdown 导入同样前置拦截超深缩进（512 层上限，1500 层返回错误而非栈溢出）。
 - 兼容性结论基于仓库样本与 19 个固定外部语料，不声称覆盖所有 XMind 版本或全部特性。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回、CLI `lint` 与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 属于 `0.3.0` 新增能力。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回、CLI `lint` 与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 为 `0.3.0` 新增能力（已发布）。
 - `fix` 只做确定性保守修复，不猜测用户意图：`empty-title` 不自动补标题；重复 id 改名策略固定为首次保留原名、后续加 `~N`（若 `~N` 已存在则继续递增，直到唯一）；不修复缺失字段或损坏 ZIP；修复后仍存在无法自动消除的 Error 时 CLI 退出 1。
 
 ## 材料
