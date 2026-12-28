@@ -41,7 +41,7 @@ $RUN check fixtures/invalid/traversal.xmind
 echo "exit=$?"
 
 echo
-echo "== 6. Markdown export with explicit loss report =="
+echo "== 6. Markdown round-trip: summary children, boundaries and relationships =="
 $RUN markdown fixtures/generated/modern-relations.xmind
 
 echo

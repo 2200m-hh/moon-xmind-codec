@@ -83,6 +83,10 @@
           <ul id="lint-issues" class="lint-issues">
             <li class="muted">—</li>
           </ul>
+          <div class="lint-actions">
+            <button id="fix-xmind" type="button" class="action-btn secondary" disabled>自动修复并下载 .xmind</button>
+            <span id="fix-status" class="muted" role="status">等待可修复的语义问题</span>
+          </div>
         </div>
 
         <div class="tree-block">
@@ -167,7 +171,7 @@
               <li class="muted">—</li>
             </ul>
             <p class="loss-note">
-              导出不会假装“完全无损”：未知字段、summary child、嵌套 detached 会在这里明确列出。
+              导出不会假装“完全无损”：未知 JSON 字段（样式、主题等）会在这里明确列出；summary 子主题、嵌套 detached 与多行备注已支持往返。
             </p>
           </div>
         </div>

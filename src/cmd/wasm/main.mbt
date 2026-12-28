@@ -107,6 +107,33 @@ pub fn xmind_export_markdown() -> Int32 {
 }
 
 ///|
+/// Auto-fix the buffered `.xmind` package and store the repaired modern package
+/// in the export buffer. Returns 0 when the repaired document has no remaining
+/// Error-level lint issues, 1 on parse/write failure or unresolved errors.
+/// The fix report JSON is written to the shared output buffer.
+#export_name("xmind_fix_xmind")
+pub fn xmind_fix_xmind() -> Int32 {
+  let bytes = Bytes::from_array(input_buf)
+  match @xmind.fix_xmind_bytes(bytes) {
+    Ok((fixed, report)) => {
+      exported_package.val = fixed
+      export_error.val = b""
+      output_json.val = @utf8.encode(report.to_json().stringify())
+      if report.is_clean() {
+        0
+      } else {
+        1
+      }
+    }
+    Err(message) => {
+      exported_package.val = b""
+      export_error.val = @utf8.encode(message)
+      1
+    }
+  }
+}
+
+///|
 #export_name("xmind_get_export_len")
 pub fn xmind_get_export_len() -> Int32 {
   exported_package.val.length()

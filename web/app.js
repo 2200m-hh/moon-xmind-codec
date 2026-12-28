@@ -36,6 +36,8 @@ const svgExportStatus = document.getElementById("svg-export-status");
 const lintBlock = document.getElementById("lint-block");
 const lintStatus = document.getElementById("lint-status");
 const lintIssues = document.getElementById("lint-issues");
+const fixButton = document.getElementById("fix-xmind");
+const fixStatus = document.getElementById("fix-status");
 
 const exportCurrentButton = document.getElementById("export-current");
 const exportStatus = document.getElementById("export-status");
@@ -132,6 +134,31 @@ function exportMarkdownBytes(markdown) {
   return { ok: true, bytes: readBuffer("xmind_get_export_len", "xmind_get_export_byte") };
 }
 
+const FIXABLE_LINT_CODES = new Set([
+  "duplicate-sheet-id",
+  "duplicate-topic-id",
+  "duplicate-relationship-id",
+  "duplicate-label",
+  "invalid-boundary-range",
+  "invalid-summary-range",
+  "dangling-summary-topic",
+  "dangling-relationship",
+]);
+
+function fixCurrentXmindBytes() {
+  if (!wasmExports) return { ok: false, error: "wasm-gc module is not ready yet" };
+  if (!currentInputBytes) return { ok: false, error: "no document loaded" };
+  pushInputBytes(currentInputBytes);
+  const rc = wasmExports.xmind_fix_xmind();
+  if (rc !== 0) return { ok: false, error: readExportError() };
+  const report = JSON.parse(readReportText());
+  return {
+    ok: true,
+    bytes: readBuffer("xmind_get_export_len", "xmind_get_export_byte"),
+    report,
+  };
+}
+
 function downloadBytes(bytes, filename, mime = "application/vnd.xmind.workbook") {
   const blob = new Blob([bytes], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -171,6 +198,24 @@ function handleExportMarkdown() {
   markdownExportStatus.textContent = `已导出 ${filename}（${result.bytes.length.toLocaleString()} 字节）`;
   markdownExportStatus.className = "muted ok-text";
   return { ...result, filename };
+}
+
+function handleFixXmind() {
+  const result = fixCurrentXmindBytes();
+  if (!result.ok) {
+    fixStatus.textContent = `自动修复失败：${result.error}`;
+    fixStatus.className = "muted fail-text";
+    return result;
+  }
+  const base = stripXmindExt(currentFileName);
+  const filename = `${base}-fixed.xmind`;
+  downloadBytes(result.bytes, filename);
+  const report = result.report;
+  analyzeBytes(result.bytes, `${filename}（已自动修复）`, filename);
+  const summary = `已修复 ${report.applied} 项（Error ${report.beforeErrors}->${report.afterErrors}，Warning ${report.beforeWarnings}->${report.afterWarnings}）并下载 ${filename}`;
+  fixStatus.textContent = summary;
+  fixStatus.className = "muted ok-text";
+  return { ...result, filename, summary };
 }
 
 function handleExportSvg() {
@@ -244,9 +289,12 @@ function renderLint(report) {
 function updateExportControls(report) {
   const ready = Boolean(report && report.ok);
   const hasTree = Boolean(ready && lastTreeInfo && lastTreeInfo.count > 0);
+  const issues = ready && report.lint && Array.isArray(report.lint.issues) ? report.lint.issues : [];
+  const canFix = ready && issues.some((issue) => FIXABLE_LINT_CODES.has(String(issue.code || "")));
   exportCurrentButton.disabled = !ready;
   exportMarkdownButton.disabled = !ready;
   exportSvgButton.disabled = !hasTree;
+  fixButton.disabled = !canFix;
   markdownEditor.disabled = !ready;
   if (ready) {
     markdownEditor.value = report.markdown || "";
@@ -256,6 +304,8 @@ function updateExportControls(report) {
     markdownExportStatus.className = "muted";
     svgExportStatus.textContent = hasTree ? "可导出当前画布的独立 SVG" : "等待有效画布";
     svgExportStatus.className = "muted tree-status";
+    fixStatus.textContent = canFix ? "可自动修复重复 id / 重复标签 / 越界范围 / 悬空关系" : "无需自动修复";
+    fixStatus.className = "muted";
   } else {
     markdownEditor.value = "";
     exportStatus.textContent = "等待有效输入";
@@ -264,6 +314,8 @@ function updateExportControls(report) {
     markdownExportStatus.className = "muted";
     svgExportStatus.textContent = "等待输入";
     svgExportStatus.className = "muted tree-status";
+    fixStatus.textContent = "等待可修复的语义问题";
+    fixStatus.className = "muted";
   }
 }
 
@@ -706,6 +758,7 @@ function setupExportControls() {
   exportCurrentButton.addEventListener("click", () => handleExportCurrent());
   exportMarkdownButton.addEventListener("click", () => handleExportMarkdown());
   exportSvgButton.addEventListener("click", () => handleExportSvg());
+  fixButton.addEventListener("click", () => handleFixXmind());
   treeSearch.addEventListener("input", () => {
     searchQuery = treeSearch.value.trim();
     if (currentSheets.length > 0) renderActiveSheet(currentSheets);
@@ -722,6 +775,8 @@ function setupExportControls() {
     isReady: () => wasmExports !== null,
     exportCurrentXmindBytes,
     exportMarkdownBytes,
+    fixCurrentXmindBytes,
+    handleFixXmind,
     handleExportSvg,
     exportSvgMarkup: () => exportTopicTreeSvg(treeSvg, stripXmindExt(currentFileName)),
     getTreeState: () => ({
@@ -746,6 +801,8 @@ function setupExportControls() {
       errors: Number(lintBlock.dataset.errors || "0"),
       warnings: Number(lintBlock.dataset.warnings || "0"),
       status: lintStatus.textContent,
+      fixDisabled: fixButton.disabled,
+      fixStatus: fixStatus.textContent,
       issues: Array.from(lintIssues.querySelectorAll(".lint-item")).map((li) => ({
         code: li.dataset.code,
         className: li.className,

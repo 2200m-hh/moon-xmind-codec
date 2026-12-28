@@ -12,10 +12,10 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 17 个 | `scripts/stats.py` |
-| 原始非测试行 | 5,251 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **4,298** | `scripts/stats.py` |
-| 测试 | **87/87 通过**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
-| 浏览器示例 | `wasm-gc` 演示：10 个内置样本、11 个 wasm 导出、均衡思维导图工作台（折叠/搜索/缩放/边界/关系/详情/画布切换/Lint 面板）、`.xmind` 与 SVG 导出 | `web/` + `bash scripts/test-web.sh` |
+| 原始非测试行 | 5,356 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **4,387** | `scripts/stats.py` |
+| 测试 | **89/89 通过**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
+| 浏览器示例 | `wasm-gc` 演示：10 个内置样本、12 个 wasm 导出、均衡思维导图工作台（折叠/搜索/缩放/边界/关系/详情/画布切换/Lint 面板/一键自动修复）、`.xmind` 与 SVG 导出 | `web/` + `bash scripts/test-web.sh` |
 | 仓库真实/夹具样本 | 5 个（`modern/` 4 + `legacy/` 1） | `fixtures/README.md` |
 | 派生变体 | 15 个 | `fixtures/generated/` |
 | 无效/边界样本 | 8 个 | `fixtures/invalid/` |
@@ -36,8 +36,8 @@
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点；Web 详情面板同步显示 |
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship；SVG 树显示 boundary 与 summary |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 4 条往返测试；`property_test.mbt` 随机 Markdown 往返 | `markdown` 输出可再导入；全量 87/87 |
-| Markdown 丢失报告只报真正未表示的内容 | `src/markdown.mbt::json_has_unknown_markdown_fields`、`topic_to_markdown` 的 `depth > 0` 判定 | `markdown_test.mbt` 相关断言；`property_test.mbt` 1500 层拒绝 / 512 层接受 | `modern-relations` 仅输出 `# LOSS: summary child topics are not represented in Markdown` |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 7 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`）；`property_test.mbt` 随机完整特性 Markdown 往返 | `markdown` 输出可再导入且完整特性零 diff；全量 89/89 |
+| Markdown 完整往返与丢失报告 | `src/markdown.mbt`（`@role: summary` / `@role: detached`、`encode_markdown_note` / `decode_markdown_note`、`json_has_unknown_markdown_fields`） | `markdown_test.mbt` 7 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝）；`property_test.mbt` 随机完整特性文档 Markdown 往返（含 summary/detached/多行备注）零 diff、无 loss；1500 层拒绝 / 512 层接受 | `modern-relations` 无 `# LOSS:`，summary 子主题以 `@role: summary` 导出并原样导入；未知 JSON 字段（样式/主题等）仍以 `# LOSS:` 披露 |
 | Markdown 导入深嵌套前置拦截 | `src/markdown.mbt::from_markdown` | `property_test.mbt::regression: deeply nested Markdown is rejected before recursion` / `::regression: exactly 512 Markdown levels is accepted on every backend` / `::regression: over-deep nested JSON content is rejected cleanly` | 返回 `topic nesting depth exceeds limit 512`，不触发栈溢出 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt::diff reports added removed notes and relationship` 等 | `diff: 5 change(s)`；`+` / `-` / `~` 输出 |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization`；`write_test.mbt::unknown JSON fields and styles survive write and edits take effect` | canonical digest 与原始 content 相同；写回后未知字段/样式仍在 |
@@ -49,15 +49,15 @@
 | CLI `export` / `lint` / `fix` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（8 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出） | `export: PASS format=content.json bytes=1158 members=3 sheets=2 topics=15 digest=4c4325ad...6341`；`lint: FAIL sheets=1 errors=3 warnings=2` |
 | 外部真实语料往返 | `fixtures/external-corpus.json`、`scripts/fetch_corpus.py`、`scripts/test_corpus.py` | 18 有效样本 × (check/export/Python zipfile 校验/diff identical/二次导出一致) + 1 恶意样本拒绝 | `corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)` |
 | 单包 JSON 检查报告（含主题树、Lint 与干净错误） | `src/report.mbt::report_json`（`tree` 字段由 `report_topic_tree_json` 生成，`lint` 字段由 `LintReport::to_json` 生成） | `report_test.mbt` 8 条（现代/旧版/转义/树含 boundary+summary+relationship/元数据 notes+labels+markers+href/失败树为空/逃逸拒绝/垃圾/指纹不变量）；`lint_test.mbt::lint: report_json embeds lint results` | `report_json(bytes)` 输出合法 JSON；拒绝包 `ok=false`、`tree=[]`、`lint.ok=false` 且不输出 `src/zip_*.mbt` 内部位置 |
-| 浏览器 `wasm-gc` 零外部 import 与导出能力 | `src/cmd/wasm/main.mbt`（`xmind_analyze`、`xmind_export_xmind`、`xmind_export_markdown`、`xmind_get_export_len/byte`、`xmind_get_error_len/byte` 等 11 个导出） | `scripts/test_web.mjs` wasm-direct 断言（10 样本、有效样本导出往返指纹/树/Markdown 保持 + 字节固定点、真实应用包导出保留缩略图并剔除 `content.xml`、invalid 导出失败干净、Markdown 导出与非法 UTF-8 错误） | `WebAssembly.Module.imports` 长度为 0；构建产物约 315 KB；`wasm-direct: PASS (10 samples ...)` |
-| 均衡思维导图工作台与浏览器端到端 | `web/index.html`、`web/app.js`、`web/tree.js`、`web/styles.css` | `scripts/test_web.mjs` browser-e2e（Chromium 无头实测）：10 按钮、每样本 Lint 状态/计数、均衡左右分支（1 左 / 4 右）、边界框与关系弧线/标签、折叠/展开（6→3→6 节点）、搜索高亮/弱化、缩放（适应 / 放大 / 缩小 / 适应）、SVG 下载与独立内容校验、Lint 面板 5 条规则逐项断言、节点点击与键盘、详情字段、2 画布切换 7→8 节点、上传/拖拽、4 条真实下载链路+文件回读验证、失败态禁用导出 | `browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + file input upload + drag-drop + 4 downloads + zero exceptions)`；下载目录精确为 `minimal-edited.xmind`、`minimal-export.xmind`、`modern-relations-mindmap.svg`、`real-app-fixture-export.xmind`；`#result-markdown` 子元素数为 0；0 外部请求；截图人工复核版式 |
+| 浏览器 `wasm-gc` 零外部 import 与导出能力 | `src/cmd/wasm/main.mbt`（`xmind_analyze`、`xmind_export_xmind`、`xmind_export_markdown`、`xmind_fix_xmind`、`xmind_get_export_len/byte`、`xmind_get_error_len/byte` 等 12 个导出） | `scripts/test_web.mjs` wasm-direct 断言（10 样本、有效样本导出往返指纹/树/Markdown 保持 + 字节固定点、真实应用包导出保留缩略图并剔除 `content.xml`、invalid 导出失败干净、Markdown 导出与非法 UTF-8 错误、lint 样本自动修复 4 项→0 Error+1 Warning 且二次修复字节相同） | `WebAssembly.Module.imports` 长度为 0；`wasm-direct: PASS (10 samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)` |
+| 均衡思维导图工作台与浏览器端到端 | `web/index.html`、`web/app.js`、`web/tree.js`、`web/styles.css` | `scripts/test_web.mjs` browser-e2e（Chromium 无头实测）：10 按钮、每样本 Lint 状态/计数、均衡左右分支（1 左 / 4 右）、边界框与关系弧线/标签、折叠/展开（6→3→6 节点）、搜索高亮/弱化、缩放（适应 / 放大 / 缩小 / 适应）、SVG 下载与独立内容校验、Lint 面板 5 条规则逐项断言、自动修复按钮下载与修复后 UI 状态（WARN 0E/1W、6 节点、1 关系）、节点点击与键盘、详情字段、2 画布切换 7→8 节点、上传/拖拽、5 条真实下载链路+文件回读验证、失败态禁用导出 | `browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + file input upload + drag-drop + 5 downloads + zero exceptions)`；下载目录精确为 `minimal-edited.xmind`、`minimal-export.xmind`、`modern-lint-issues-fixed.xmind`、`modern-relations-mindmap.svg`、`real-app-fixture-export.xmind`；`#result-markdown` 子元素数为 0；0 外部请求 |
 | CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | `check` 三系统矩阵 + `web-demo` job（含 CLI export、外部语料、demo 比对、浏览器 e2e） | 历史记录见第 5 节；最新矩阵结果见 Actions 徽章与最新 run |
 
 ## 3. 关键命令输出
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 87, passed: 87, failed: 0.
+Total tests: 89, passed: 89, failed: 0.
 
 $ python3 scripts/stats.py
 TOTAL   4741    3865
@@ -104,7 +104,7 @@ corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with 
 
 $ bash scripts/test-web.sh
 wasm-direct: PASS (10 samples + tree report + write-back export + markdown export + invariance + state isolation + edge cases)
-browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + file input upload + drag-drop + 4 downloads + zero exceptions)
+browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + file input upload + drag-drop + 5 downloads + zero exceptions)
 ```
 
 ## 4. 样本来源

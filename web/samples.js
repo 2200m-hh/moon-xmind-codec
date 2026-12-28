@@ -45,7 +45,7 @@ globalThis.XMIND_SAMPLES = [
     "label": "关系 / 边界 / 概要",
     "filename": "modern-relations.xmind",
     "source": "fixtures/generated/modern-relations.xmind",
-    "note": "含 relationship、boundary、summary 与 # LOSS",
+    "note": "含 relationship、boundary、summary 子主题，可自动修复并下载",
     "base64": "UEsDBBQAAAAIAAAAIVy8f6DF0AAAAOABAAAMAAAAY29udGVudC5qc29uhZE7D4IwFIX/CrmTJpgIIxsuhlXdCEOhVZpAS/oYjOG/e8vLGx3c2nu+c3JuW75AcsjAtkK4gxEdc1IrCzE46TqByoXMjNbupgfZQLb4woTC87VpZceNUAFjzrGmFQiXi4cRQ47nWnvFmZHCfpg6IdDZaD9EATVMPcJkd4yTPYxVDNb3/ZfX9skPimGhdzHpHoHg/VOTVsjREa9CSoWU1HiSEr6n/uusR/qOe4zVuIXVBDrNCmzf0MqB7IXjECkUT4r1HfGSFt85eeR0NIVVb1BLAQIUABQAAAAIAAAAIVy8f6DF0AAAAOABAAAMAAAAAAAAAAAAAACkAQAAAABjb250ZW50Lmpzb25QSwUGAAAAAAEAAQA6AAAA+gAAAAAA"
   },
   {

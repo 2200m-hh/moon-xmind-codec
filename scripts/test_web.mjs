@@ -36,6 +36,7 @@ const EXPORT_FUNCTIONS = [
   "xmind_get_out_byte",
   "xmind_export_xmind",
   "xmind_export_markdown",
+  "xmind_fix_xmind",
   "xmind_get_export_len",
   "xmind_get_export_byte",
   "xmind_get_error_len",
@@ -187,6 +188,25 @@ function callExportMarkdown(ex, markdownText) {
   };
 }
 
+function callFixXmind(ex, bytes) {
+  pushBytes(ex, bytes);
+  const rc = ex.xmind_fix_xmind();
+  if (rc !== 0) {
+    return {
+      rc,
+      error: new TextDecoder("utf-8", { fatal: false }).decode(
+        readBytes(ex.xmind_get_error_len, ex.xmind_get_error_byte),
+      ),
+      bytes: readBytes(ex.xmind_get_export_len, ex.xmind_get_export_byte),
+    };
+  }
+  const report = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(
+    readBytes(ex.xmind_get_out_len, ex.xmind_get_out_byte),
+  ));
+  const out = readBytes(ex.xmind_get_export_len, ex.xmind_get_export_byte);
+  return { rc, report, bytes: out };
+}
+
 function assertZipMagic(bytes, label) {
   assert.ok(bytes.length > 100, `${label}: exported package looks too small (${bytes.length} B)`);
   assert.equal(bytes[0], 0x50, `${label}: PK magic byte 0`);
@@ -300,18 +320,48 @@ async function testWasmDirect(samples) {
   assert.ok(utf8Error.includes("UTF-8"), utf8Error);
   assert.ok(!utf8Error.includes("src/"), utf8Error);
 
+  // Semantic auto-fix in the wasm module: lint fixture 3 errors + 2 warnings ->
+  // 4 repairs -> 0 errors + 1 warning (empty-title), byte-idempotent.
+  const lintBytes = Uint8Array.from(atob(samples.find((s) => s.id === "lint").base64), (c) => c.charCodeAt(0));
+  const fixed = callFixXmind(ex, lintBytes);
+  assert.equal(fixed.rc, 0, `fix exit code (${fixed.error})`);
+  assertZipMagic(fixed.bytes, "fix output");
+  assert.equal(fixed.report.ok, true);
+  assert.equal(fixed.report.applied, 4);
+  assert.equal(fixed.report.beforeErrors, 3);
+  assert.equal(fixed.report.afterErrors, 0);
+  assert.equal(fixed.report.beforeWarnings, 2);
+  assert.equal(fixed.report.afterWarnings, 1);
+  assert.deepEqual(
+    fixed.report.actions.map((a) => a.code).sort(),
+    ["dangling-relationship", "duplicate-label", "duplicate-topic-id", "invalid-boundary-range"],
+  );
+  const fixedReport = callWasm(ex, fixed.bytes);
+  assert.equal(fixedReport.rc, 0);
+  assert.equal(fixedReport.report.ok, true);
+  assert.equal(fixedReport.report.lint.errors, 0, "fixed doc has zero errors");
+  assert.equal(fixedReport.report.lint.warnings, 1, "fixed doc keeps empty-title warning");
+  assert.equal(fixedReport.report.topics, 6);
+  assert.equal(fixedReport.report.relationships, 1, "dangling relationship removed, valid kept");
+  const fixedAgain = callFixXmind(ex, fixed.bytes);
+  assert.equal(fixedAgain.rc, 0);
+  assert.equal(fixedAgain.report.applied, 0, "fixed doc needs no further repair");
+  assert.deepEqual(Array.from(fixedAgain.bytes), Array.from(fixed.bytes), "fix is byte-idempotent");
   // State isolation: a rejected package must not poison the next valid run.
   const goodBytes = Uint8Array.from(atob(samples.find((s) => s.id === "minimal").base64), (c) => c.charCodeAt(0));
   const recovered = callWasm(ex, goodBytes);
   assert.equal(recovered.rc, 0);
   assert.equal(recovered.report.digest, DIGEST_BASE);
+  const cleanFix = callFixXmind(ex, goodBytes);
+  assert.equal(cleanFix.rc, 0);
+  assert.equal(cleanFix.report.applied, 0, "clean doc needs no repair");
 
   // Edge cases: empty and non-ZIP garbage.
   assert.equal(callWasm(ex, new Uint8Array(0)).rc, 1);
   assert.equal(callWasm(ex, new TextEncoder().encode("not a zip")).rc, 1);
 
   console.log(
-    `wasm-direct: PASS (${samples.length} samples + tree report + write-back export + markdown export + invariance + state isolation + edge cases)`,
+    `wasm-direct: PASS (${samples.length} samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)`,
   );
 }
 
@@ -540,6 +590,7 @@ async function testBrowser(samples, screenshotPath) {
           exportDisabled: document.getElementById("export-current").disabled,
           markdownExportDisabled: document.getElementById("export-markdown").disabled,
           exportSvgDisabled: document.getElementById("export-svg").disabled,
+          fixDisabled: document.getElementById("fix-xmind").disabled,
           editorValue: document.getElementById("markdown-editor").value,
           lintBlockState: document.getElementById("lint-block").dataset.state,
           lintState: __xmindDemo.getLintState(),
@@ -574,6 +625,7 @@ async function testBrowser(samples, screenshotPath) {
         assert.ok(view.lintState.status.includes(`${expectedLint.errors} 个 Error`), `${sample.id}: lint error count text`);
         assert.ok(view.lintState.status.includes(`${expectedLint.warnings} 个 Warning`), `${sample.id}: lint warning count text`);
         assert.equal(view.exportSvgDisabled, false, `${sample.id}: SVG export enabled`);
+        assert.equal(view.fixDisabled, sample.id !== "lint", `${sample.id}: fix button only enabled when fixable issues exist`);
       } else {
         assert.equal(view.treeState, "fail", `${sample.id}: failed package tree state`);
         assert.equal(view.treeNodes, 0, `${sample.id}: failed package has no tree nodes`);
@@ -583,6 +635,7 @@ async function testBrowser(samples, screenshotPath) {
         assert.equal(view.exportDisabled, true, `${sample.id}: export disabled on failed package`);
         assert.equal(view.markdownExportDisabled, true, `${sample.id}: markdown export disabled on fail`);
         assert.equal(view.exportSvgDisabled, true, `${sample.id}: SVG export disabled on fail`);
+        assert.equal(view.fixDisabled, true, `${sample.id}: fix button disabled on fail`);
         assert.equal(view.lintBlockState, "idle", `${sample.id}: lint panel idle on failed package`);
         assert.equal(view.lintState.state, "idle", `${sample.id}: lint API idle on failed package`);
         assert.equal(view.lintState.issues.length, 0, `${sample.id}: no lint rows on failed package`);
@@ -927,6 +980,8 @@ async function testBrowser(samples, screenshotPath) {
         apiState: api.state,
         exportDisabled: document.getElementById("export-current").disabled,
         exportSvgDisabled: document.getElementById("export-svg").disabled,
+        fixDisabled: document.getElementById("fix-xmind").disabled,
+        fixStatus: document.getElementById("fix-status").textContent,
         treeNodes: document.querySelectorAll("#tree-svg .tree-node").length,
         boundaries: __xmindDemo.getTreeState().boundaries,
         relations: __xmindDemo.getTreeState().relations,
@@ -957,6 +1012,46 @@ async function testBrowser(samples, screenshotPath) {
     assert.equal(lintView.boundaries, 0, "invalid boundary range is skipped by renderer");
     assert.equal(lintView.relations, 1, "dangling relationship is skipped, valid one rendered");
     assert.equal(lintView.emptyTitleNode, true, "empty title renders placeholder text");
+    assert.equal(lintView.fixDisabled, false, "fix button enabled for fixable lint issues");
+    assert.ok(lintView.fixStatus.includes("可自动修复"), lintView.fixStatus);
+
+    // Browser auto-fix e2e: click fix -> downloads modern-lint-issues-fixed.xmind,
+    // UI switches to repaired package with 0 errors + 1 warning (empty-title).
+    const fixView = await cdp.eval(`(() => {
+      document.getElementById("fix-xmind").click();
+      const api = __xmindDemo.getLintState();
+      return {
+        fixStatus: document.getElementById("fix-status").textContent,
+        fixStatusClass: document.getElementById("fix-status").className,
+        lintState: api.state,
+        errors: api.errors,
+        warnings: api.warnings,
+        fixDisabled: api.fixDisabled,
+        treeNodes: document.querySelectorAll("#tree-svg .tree-node").length,
+        relations: __xmindDemo.getTreeState().relations,
+        label: document.getElementById("result-file").textContent,
+        digest: document.getElementById("result-digest").textContent,
+      };
+    })()`);
+    assert.ok(fixView.fixStatus.includes("已修复 4 项"), fixView.fixStatus);
+    assert.ok(fixView.fixStatus.includes("modern-lint-issues-fixed.xmind"), fixView.fixStatus);
+    assert.ok(fixView.fixStatusClass.includes("ok-text"), fixView.fixStatusClass);
+    assert.equal(fixView.lintState, "warn", "fixed doc has warnings only");
+    assert.equal(fixView.errors, 0, "fixed doc errors");
+    assert.equal(fixView.warnings, 1, "fixed doc warnings");
+    assert.equal(fixView.fixDisabled, true, "fixed doc needs no further fix");
+    assert.equal(fixView.treeNodes, 6, "fixed doc keeps 6 topics");
+    assert.equal(fixView.relations, 1, "fixed doc keeps valid relationship only");
+    assert.ok(fixView.label.includes("modern-lint-issues-fixed.xmind"), fixView.label);
+    assert.notEqual(fixView.digest, DIGEST_LINT, "fixed doc digest changes");
+    const fixedDownload = await waitForDownload(downloadDir, "modern-lint-issues-fixed.xmind");
+    assertZipMagic(fixedDownload, "downloaded modern-lint-issues-fixed.xmind");
+    const fixedDownloadReport = callWasm(wasmEx, new Uint8Array(fixedDownload)).report;
+    assert.equal(fixedDownloadReport.ok, true);
+    assert.equal(fixedDownloadReport.lint.errors, 0);
+    assert.equal(fixedDownloadReport.lint.warnings, 1);
+    assert.equal(fixedDownloadReport.topics, 6);
+    assert.equal(fixedDownloadReport.relationships, 1);
 
     // Leave a good-looking pass state on screen for the upload test: metadata.xmind file input.
     const metaBytes = fs.readFileSync(path.join(ROOT, "fixtures/modern/metadata.xmind"));
@@ -1089,7 +1184,7 @@ async function testBrowser(samples, screenshotPath) {
     const downloadedFiles = fs.readdirSync(downloadDir).sort();
     assert.deepEqual(
       downloadedFiles,
-      ["minimal-edited.xmind", "minimal-export.xmind", "modern-relations-mindmap.svg", "real-app-fixture-export.xmind"],
+      ["minimal-edited.xmind", "minimal-export.xmind", "modern-lint-issues-fixed.xmind", "modern-relations-mindmap.svg", "real-app-fixture-export.xmind"],
       `unexpected downloads: ${downloadedFiles.join(", ")}`,
     );
 
@@ -1152,7 +1247,7 @@ async function testBrowser(samples, screenshotPath) {
     const external = requests.filter((u) => u.startsWith("http://") || u.startsWith("//"));
     assert.deepEqual(external, [], "page must not fetch external URLs");
     console.log(
-      `browser-e2e: PASS (${samples.length} buttons + mind-map workbench/lint panel + file input upload + drag-drop + 4 downloads + zero exceptions)`,
+      `browser-e2e: PASS (${samples.length} buttons + mind-map workbench/lint panel + fix export + file input upload + drag-drop + 5 downloads + zero exceptions)`,
     );
   } finally {
     if (cdp) cdp.close();

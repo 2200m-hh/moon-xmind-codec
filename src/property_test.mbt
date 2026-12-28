@@ -46,8 +46,7 @@ fn prop_new_id(counter : Array[Int32], prefix : String) -> String {
 ///|
 fn prop_pick_notes(rng : Array[UInt64], single_line_only : Bool) -> String {
   if single_line_only {
-    // Single-line notes keep to the lossless Markdown subset (newlines would
-    // be flattened by `to_markdown` and reported as a loss).
+    // Callers that ask for the compact subset use single-line notes only.
     [
       "root note", "single line note", "备注 123", "quote \"x\" \\ slash", "tab\tinside",
     ][prop_below(rng, 5)]
@@ -136,8 +135,9 @@ fn prop_gen_topic(
       id=prop_new_id(counter, "bd-"),
     )
   }
-  // Native `.xmind` write-back models summary children and nested detached
-  // topics; the lossy Markdown subset does not, so skip them there.
+  // Native `.xmind` write-back and Markdown (`@role:`) both model summary
+  // children and nested detached topics; keep them behind the full-feature flag
+  // so the generator can still produce compact documents when needed.
   if full_features && prop_bool(rng, 30) {
     let summary_child = prop_gen_topic(rng, counter, all_ids, 99, full_features)
     topic = topic
@@ -292,14 +292,14 @@ test "property: random builder documents round-trip xmind write without diff" {
 }
 
 ///|
-test "property: random markdown-safe documents round-trip markdown and xmind" {
+test "property: random full-feature documents round-trip markdown and xmind" {
   let seeds : Array[UInt64] = [
     7UL, 99UL, 20261228UL, 0x5DEECE66DUL, 0xFFFFFFFFFFFFFFFFUL, 0x0F0F0F0F0F0F0F0FUL,
   ]
   for base_seed in seeds {
     for round = 0; round < 5; round = round + 1 {
       let seed = base_seed + round.to_uint64() * 0xBF58476D1CE4E5B9UL
-      let doc = prop_gen_document(seed, false)
+      let doc = prop_gen_document(seed, true)
       let exported = @moon-xmind-codec.to_markdown(doc)
       assert_eq(exported.losses().length(), 0)
       let md = exported.markdown()

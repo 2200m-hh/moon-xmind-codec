@@ -25,6 +25,58 @@ fn indent_text(depth : Int32) -> String {
 }
 
 ///|
+// Single-line escape used by `@note:` so multi-line notes survive Markdown
+// round-trips without corrupting the outline structure.
+fn encode_markdown_note(text : String) -> String {
+  let sb = StringBuilder()
+  for ch in text {
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      _ => sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn decode_markdown_note(text : String) -> String {
+  let chars : Array[Char] = []
+  for ch in text {
+    chars.push(ch)
+  }
+  let sb = StringBuilder()
+  let mut i = 0
+  while i < chars.length() {
+    if chars[i] == '\\' && i + 1 < chars.length() {
+      match chars[i + 1] {
+        'n' => {
+          sb.write_char('\n')
+          i = i + 2
+        }
+        'r' => {
+          sb.write_char('\r')
+          i = i + 2
+        }
+        '\\' => {
+          sb.write_char('\\')
+          i = i + 2
+        }
+        _ => {
+          sb.write_char('\\')
+          i = i + 1
+        }
+      }
+    } else {
+      sb.write_char(chars[i])
+      i = i + 1
+    }
+  }
+  sb.to_string()
+}
+
+///|
 fn add_loss(losses : Array[String], message : String) -> Unit {
   if !losses.contains(message) {
     losses.push(message)
@@ -41,10 +93,14 @@ fn topic_to_markdown(
   topic : Topic,
   depth : Int32,
   losses : Array[String],
+  role : String,
 ) -> String {
   let mut out = indent_text(depth) + "- " + topic.title() + "\n"
   if topic.id() != "" {
     out = append_metadata(out, depth + 1, "@id: " + topic.id())
+  }
+  if role != "" {
+    out = append_metadata(out, depth + 1, "@role: " + role)
   }
   if topic.labels().length() > 0 {
     out = append_metadata(
@@ -65,13 +121,12 @@ fn topic_to_markdown(
     None => ()
   }
   match topic.notes() {
-    Some(notes) => {
-      let flattened = notes.replace(old="\n", new=" ")
-      if flattened != notes {
-        add_loss(losses, "notes containing newlines are flattened in Markdown")
-      }
-      out = append_metadata(out, depth + 1, "@note: " + flattened)
-    }
+    Some(notes) =>
+      out = append_metadata(
+        out,
+        depth + 1,
+        "@note: " + encode_markdown_note(notes),
+      )
     None => ()
   }
   for boundary in topic.boundaries() {
@@ -98,16 +153,22 @@ fn topic_to_markdown(
       summary.topic_id(),
     )
   }
-  if topic.summary_children().length() > 0 {
-    add_loss(losses, "summary child topics are not represented in Markdown")
-  }
-  // Root-level detached topics are emitted by `to_markdown` under a
-  // "## Detached" section; only nested ones are absent from the Markdown view.
-  if depth > 0 && topic.detached().length() > 0 {
-    add_loss(losses, "nested detached topics are not represented in Markdown")
-  }
   for child in topic.children() {
-    out = out + topic_to_markdown(child, depth + 1, losses)
+    out = out + topic_to_markdown(child, depth + 1, losses, "")
+  }
+  // Summary children are stored as `@role: summary` topics nested under their
+  // owner. The importer dispatches them back to `children.summary` instead of
+  // `children.attached`.
+  for child in topic.summary_children() {
+    out = out + topic_to_markdown(child, depth + 1, losses, "summary")
+  }
+  // Root-level detached topics are emitted by `to_markdown` under
+  // "## Detached"; detached topics nested under any non-root topic are emitted
+  // in place with `@role: detached` so they round-trip too.
+  if depth > 0 || role == "detached" {
+    for child in topic.detached() {
+      out = out + topic_to_markdown(child, depth + 1, losses, "detached")
+    }
   }
   out
 }
@@ -196,11 +257,11 @@ pub fn to_markdown(document : Document) -> MarkdownReport {
         relationship.title(),
       )
     }
-    out = out + topic_to_markdown(sheet.root(), 0, losses)
+    out = out + topic_to_markdown(sheet.root(), 0, losses, "")
     if sheet.root().detached().length() > 0 {
       out = out + "## Detached\n"
       for topic in sheet.root().detached() {
-        out = out + topic_to_markdown(topic, 0, losses)
+        out = out + topic_to_markdown(topic, 0, losses, "detached")
       }
     }
   }
@@ -210,6 +271,7 @@ pub fn to_markdown(document : Document) -> MarkdownReport {
 ///|
 priv struct MdTopic {
   mut id : String
+  mut role : String
   title : String
   labels : Array[String]
   markers : Array[String]
@@ -294,12 +356,18 @@ fn md_topic_to_json(topic : MdTopic) -> @json.Json {
     )
   }
   let attached_json : Array[@json.Json] = []
-  for child in topic.children {
-    attached_json.push(md_topic_to_json(child))
-  }
   let detached_json : Array[@json.Json] = []
+  let summary_topic_json : Array[@json.Json] = []
   for child in topic.detached {
     detached_json.push(md_topic_to_json(child))
+  }
+  for child in topic.children {
+    let child_json = md_topic_to_json(child)
+    match child.role {
+      "summary" => summary_topic_json.push(child_json)
+      "detached" => detached_json.push(child_json)
+      _ => attached_json.push(child_json)
+    }
   }
   let notes_json = match topic.note {
     Some(note) =>
@@ -333,7 +401,7 @@ fn md_topic_to_json(topic : MdTopic) -> @json.Json {
           Map([
             ("attached", @json.Json::array(attached_json)),
             ("detached", @json.Json::array(detached_json)),
-            ("summary", @json.Json::array([])),
+            ("summary", @json.Json::array(summary_topic_json)),
           ]),
         ),
       ),
@@ -428,6 +496,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       }
       let topic : MdTopic = {
         id: "",
+        role: "",
         title: content[2:].to_owned(),
         labels: [],
         markers: [],
@@ -486,6 +555,15 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       } else {
         return Err("@id has no topic")
       }
+    } else if content.has_prefix("@role: ") {
+      if stack.length() == 0 {
+        return Err("@role has no topic")
+      }
+      let role = content[7:].to_owned()
+      if role != "summary" && role != "detached" {
+        return Err("invalid @role line")
+      }
+      stack[stack.length() - 1].role = role
     } else if content.has_prefix("@") {
       if stack.length() == 0 {
         return Err("metadata line has no topic")
@@ -502,7 +580,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       } else if content.has_prefix("@href: ") {
         topic.href = Some(content[7:].to_owned())
       } else if content.has_prefix("@note: ") {
-        topic.note = Some(content[7:].to_owned())
+        topic.note = Some(decode_markdown_note(content[7:].to_owned()))
       } else if content.has_prefix("@boundary: ") {
         match md_parse_boundary(content[11:].to_owned()) {
           Some(value) => topic.boundaries.push(value)

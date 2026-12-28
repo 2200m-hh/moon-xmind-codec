@@ -46,6 +46,10 @@ test "markdown roundtrip keeps relationships boundaries summaries" {
   assert_eq(a.boundaries()[0].range(), "(0,1)")
   assert_eq(a.summaries().length(), 1)
   assert_eq(a.summaries()[0].topic_id(), "sum1")
+  // Summary children now round-trip via `@role: summary` instead of being dropped.
+  assert_eq(a.summary_children().length(), 1)
+  assert_eq(a.summary_children()[0].id(), "sum1")
+  assert_eq(a.summary_children()[0].title(), "Summary of A")
 }
 
 ///|
@@ -71,4 +75,74 @@ test "markdown report lists unknown field loss" {
       "unknown JSON fields (theme, extensions, style, etc.) are not represented",
     ),
   )
+  let relations = document_fixture("fixtures/generated/modern-relations.xmind")
+  let relations_report = @moon-xmind-codec.to_markdown(relations)
+  assert_false(
+    relations_report
+    .losses()
+    .contains("summary child topics are not represented in Markdown"),
+  )
+}
+
+///|
+test "markdown roundtrip keeps summary children nested detached and multiline notes" {
+  let summary_child = @moon-xmind-codec.new_topic(
+    "概要子主题",
+    id="sum-child",
+  ).with_notes("第一行\n第二行 \\ 反斜杠\t制表符")
+  let nested_detached = @moon-xmind-codec.new_topic(
+    "嵌套游离",
+    id="free-nested",
+  )
+  let root_detached = @moon-xmind-codec.new_topic(
+    "顶层游离",
+    id="free-root",
+  )
+  let a = @moon-xmind-codec.new_topic("A", id="a")
+    .add_summary_child(summary_child)
+    .add_summary("(0,0)", "sum-child", id="sum-1")
+    .add_detached(nested_detached)
+  let root = @moon-xmind-codec.new_topic("Root", id="root")
+    .add_child(a)
+    .add_detached(root_detached)
+  let doc = @moon-xmind-codec.new_document([
+    @moon-xmind-codec.new_sheet("Sheet", root, id="sheet-1"),
+  ])
+  let report = @moon-xmind-codec.to_markdown(doc)
+  assert_eq(report.losses().length(), 0)
+  let md = report.markdown()
+  assert_true(md.contains("@role: summary"))
+  assert_true(md.contains("@role: detached"))
+  let imported = match @moon-xmind-codec.from_markdown(md) {
+    Ok(value) => value
+    Err(message) => {
+      fail("markdown import failed: \{message}")
+      return
+    }
+  }
+  assert_eq(@moon-xmind-codec.diff_documents(doc, imported).count(), 0)
+  let sheet = imported.sheets()[0]
+  assert_eq(sheet.root().detached().length(), 1)
+  assert_eq(sheet.root().detached()[0].id(), "free-root")
+  let imported_a = sheet.root().children()[0]
+  assert_eq(imported_a.detached().length(), 1)
+  assert_eq(imported_a.detached()[0].id(), "free-nested")
+  assert_eq(imported_a.summary_children().length(), 1)
+  assert_eq(imported_a.summary_children()[0].id(), "sum-child")
+  assert_eq(
+    imported_a.summary_children()[0].notes(),
+    Some("第一行\n第二行 \\ 反斜杠\t制表符"),
+  )
+  assert_eq(@moon-xmind-codec.to_markdown(imported).markdown(), md)
+}
+
+///|
+test "markdown rejects unknown @role values" {
+  match
+    @moon-xmind-codec.from_markdown(
+      "# Sheet\n- Root\n  @id: r\n  - Child\n    @id: c\n    @role: bogus\n",
+    ) {
+    Ok(_) => fail("expected invalid @role to be rejected")
+    Err(message) => assert_true(message.contains("invalid @role"))
+  }
 }

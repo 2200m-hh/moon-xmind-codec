@@ -51,7 +51,7 @@ SAMPLES = [
         "relations",
         "关系 / 边界 / 概要",
         "fixtures/generated/modern-relations.xmind",
-        "含 relationship、boundary、summary 与 # LOSS",
+        "含 relationship、boundary、summary 子主题，可自动修复并下载",
     ),
     (
         "metadata",

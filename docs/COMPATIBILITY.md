@@ -10,7 +10,7 @@
 | `modern/real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS（1 sheet / 6 topic / depth 2） | PASS（1 sheet / 6 topic，4 成员：3 核心 + `Thumbnails/thumbnail.png`；剔除占位 `content.xml`） | PASS | PASS | 根主题、5 个子主题、sheet 标题、未知字段保留、缩略图资源保留 |
 | `modern/metadata.xmind` | 同上 | `content.json` | PASS（1 sheet / 3 topic） | PASS（3 topic，指纹不变） | PASS | PASS | notes、labels、markers、href、image 字段（raw 保留） |
 | `modern/multiple-sheets.xmind` | 同上 | `content.json`（2 sheet） | PASS | PASS（2 sheet） | PASS | PASS | 多 sheet、sheet 标题 |
-| `generated/modern-relations.xmind` | 本项目手写合成 | `content.json` | PASS（1 sheet / 6 topic / 1 relationship）；`lint` PASS 0E/0W | PASS（1 sheet / 6 topic，指纹不变） | PASS（有 `# LOSS: summary child topics...`） | PASS | relationships、boundaries、summaries、summary children |
+| `generated/modern-relations.xmind` | 本项目手写合成 | `content.json` | PASS（1 sheet / 6 topic / 1 relationship）；`lint` PASS 0E/0W | PASS（1 sheet / 6 topic，指纹不变） | PASS（summary 子主题经 `@role: summary` 无损往返，无 LOSS） | PASS | relationships、boundaries、summaries、summary children |
 | `generated/modern-lint-issues.xmind` | 本项目手写合成：重复标签、重复主题 id、越界边界、空标题、悬空关系 | `content.json` | PASS（1 sheet / 6 topic / 2 relationship）；`lint` **FAIL 3E/2W/5 条** | PASS（结构合法即可写回） | PASS（空标题占位，关系仅保留有效项） | PASS | Lint 规则 `duplicate-label` / `invalid-boundary-range` / `duplicate-topic-id` / `empty-title` / `dangling-relationship` |
 | `legacy/demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS（2 sheet / 15 topic / depth 4 / 1 relationship） | PASS（转为现代 `content.json`，2 sheet / 15 topic / 1 relationship） | PASS | PASS（JSON 投影规范化指纹） | sheet、topic、attached/detached、labels、notes、markers、relationships |
 | `generated/minimal-*.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS（指纹不变） | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
@@ -42,7 +42,7 @@
 - **ZIP 安全**：在 `Fpath` 归一化前检查原始成员名，拒绝绝对路径、盘符、反斜杠、冒号、控制字符、`.`/`..` 段、空段和尾随空格/点；限制成员数（4,096）与解压大小（单成员 16 MiB、总计 64 MiB）；入库前扫描物理中央目录，要求物理条目数、EOCD 声明数、库解析唯一数三者一致，并校验本地头偏移与 `compressed_size` 的无符号物理边界，拒绝重复成员名与伪造 EOCD/压缩大小。
 - **解压安全**：使用 core `compress/flate` 带输出预算的 `inflate_exact`，超过 16 MiB 在流式解码过程中中止（不先完整膨胀）；损坏的 Huffman/Deflate 流返回可读错误而不是 panic；随后校验 CRC-32。
 - **主题嵌套**：现代 JSON、旧版 XML 与 Markdown 导入共用 512 层上限；超限返回错误，不进入递归转换。
-- **Markdown 导出/导入**：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出只对真正未表示的键/节点打印 `# LOSS:`（根级 detached 由 `## Detached` 表示，不误报）。
+- **Markdown 导出/导入**：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；支持 summary 子主题（`@role: summary`）、嵌套 detached（`@role: detached`）、根级 detached（`## Detached`）、多行/反斜杠备注转义；导出只对未知 JSON 字段等真正未表示的键打印 `# LOSS:`。
 - **语义 Linter**：`lint_document` / `lint_bytes` / `lint_json` 与 CLI `lint`；Error 规则为 `duplicate-sheet-id` / `duplicate-topic-id` / `duplicate-relationship-id` / `dangling-relationship` / `dangling-summary-topic` / `invalid-boundary-range` / `invalid-summary-range`，Warning 规则为 `empty-title` / `duplicate-label`；`is_clean()` 只看 Error；报告含 sheet、topicId、path 与可读 message。
 - **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 核心成员为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。
 - **资源保留写回**：`convert_xmind_bytes` 与 `Document::to_xmind_bytes_preserving(original)` 从原包保留 `resources/`、`Thumbnails/`、`attachments/` 二进制资源成员（坏资产跳过），并以固定时间戳 DEFLATE 写入，同时登记在 `manifest.json` 的 `file-entries`；`to_xmind_bytes` 只写 3 个核心成员。
@@ -55,11 +55,11 @@
 
 - **写回资源成员**：`to_xmind_bytes` / `markdown_to_xmind_bytes` 只输出 `content.json` / `metadata.json` / `manifest.json` 三个核心成员；需要保留图片与缩略图时用 `convert_xmind_bytes` 或 `Document::to_xmind_bytes_preserving(original)`。两者只保留 `resources/`、`Thumbnails/`、`attachments/` 下的文件成员，坏资产跳过；旧版 `styles.xml` / `comments.xml` / `Revisions/` 快照与占位旧 `content.xml` 仍不保留。
 - **旧版格式升级的指纹变化**：`content.xml` 投影写回为现代 `content.json` 时结构发生格式升级，规范化指纹随之改变；`diff_documents` 比较逻辑内容为 0 差异，但指纹不跨格式相同。
-- Markdown 对 summary child topics、嵌套 detached topics、未知字段的完整往返：导出以 `# LOSS:` 披露。
+- Markdown 对未知 JSON 字段（样式/主题/extensions 等）不做往返，导出以 `# LOSS:` 披露；标题/标签含 `" | "` 分隔符或换行的极端字段受当前行式语法限制（普通多行备注已支持转义）。
 - 数字渲染统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
 - 重复成员名不给出中央目录字节偏移（报错会列出重复的名称）。
 - ZIP64、加密 ZIP、系统性非 UTF-8 文件名、超大文件（> 64 MiB 解压）未覆盖；伪造头部/损坏 Deflate 已通过定向用例与 300 例破坏性 fuzz 验证（0 崩溃、0 源码位置泄露）。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 自动修复为 `0.3.0` 新增能力（已发布），只做确定性保守修复（不自动补空标题，不改写无法无歧义修复的结构损坏）。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 自动修复为 `0.3.0` 新增能力、Markdown 完整往返与 Web 自动修复为 `0.4.0` 新增能力（均已发布），`fix` 只做确定性保守修复（不自动补空标题，不改写无法无歧义修复的结构损坏）。
 - 自动修复 `fix` 在本仓库 lint 夹具与干净夹具上验证：lint fixture 3 Error + 2 Warning → `fix` 应用 4 项修复 → 0 Error + 1 Warning（仅 `empty-title`），修复后包用独立 Python `zipfile` 校验成员/内容/资源保留，二次 `fix` 字节不变。
 
 ## 4. 复现命令
