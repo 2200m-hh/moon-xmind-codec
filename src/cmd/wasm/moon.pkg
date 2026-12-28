@@ -1,0 +1,8 @@
+import {
+  "2200m-hh/moon-xmind-codec" @xmind,
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "wasm-gc+wasm+js"
+
+pkgtype(kind: "foreign_library")

@@ -1,0 +1,143 @@
+///|
+fn clean_failure_reason(reason : String) -> String {
+  let marker : Array[Char] = []
+  for ch in " FAILED: " {
+    marker.push(ch)
+  }
+  let chars : Array[Char] = []
+  for ch in reason {
+    chars.push(ch)
+  }
+  for i in 0..<chars.length() {
+    if i + marker.length() <= chars.length() {
+      let mut matched = true
+      for j in 0..<marker.length() {
+        if chars[i + j] != marker[j] {
+          matched = false
+          break
+        }
+      }
+      if matched {
+        let sb = StringBuilder()
+        for k = i + marker.length(); k < chars.length(); k = k + 1 {
+          sb.write_char(chars[k])
+        }
+        return sb.to_string()
+      }
+    }
+  }
+  reason
+}
+
+///|
+fn clean_report_error(message : String) -> String {
+  // `fail(...)` wraps errors as `Failure: <loc> FAILED: <reason>`; strip the
+  // compiler-internal source location while keeping the `check:` status label.
+  let prefix = "check: FAIL "
+  let pchars : Array[Char] = []
+  for ch in prefix {
+    pchars.push(ch)
+  }
+  let mchars : Array[Char] = []
+  for ch in message {
+    mchars.push(ch)
+  }
+  if mchars.length() >= pchars.length() {
+    let mut has_prefix = true
+    for i in 0..<pchars.length() {
+      if mchars[i] != pchars[i] {
+        has_prefix = false
+        break
+      }
+    }
+    if has_prefix {
+      let rest : Array[Char] = []
+      for i = pchars.length(); i < mchars.length(); i = i + 1 {
+        rest.push(mchars[i])
+      }
+      let rest_str = StringBuilder()
+      for ch in rest {
+        rest_str.write_char(ch)
+      }
+      return prefix + clean_failure_reason(rest_str.to_string())
+    }
+  }
+  clean_failure_reason(message)
+}
+
+///|
+fn report_load_info(bytes : Bytes) -> Result[PackageInfo, String] {
+  let info = load_bytes(bytes) catch { error => return Err(error.to_string()) }
+  Ok(info)
+}
+
+///|
+fn report_fingerprint(info : PackageInfo) -> String {
+  fingerprint(info) catch {
+    _ => ""
+  }
+}
+
+///|
+/// Build a JSON inspection report for an .xmind package.
+///
+/// Used by the browser `wasm-gc` demo and available to library callers that
+/// want a single JSON summary for CI integrations. Malformed packages are
+/// reported through `ok=false` and `check` instead of raising an exception.
+pub fn report_json(bytes : Bytes) -> String {
+  let fields : Map[String, @json.Json] = Map([])
+  fields["version"] = @json.to_json(version())
+  fields["ok"] = @json.to_json(false)
+  match check_bytes(bytes) {
+    Ok(message) => {
+      fields["ok"] = @json.to_json(true)
+      fields["check"] = @json.to_json(clean_report_error(message))
+    }
+    Err(message) => fields["check"] = @json.to_json(clean_report_error(message))
+  }
+
+  let mut format_name = ""
+  let mut members = 0
+  let mut sheets = 0
+  let mut topics = 0
+  let mut depth = 0
+  let mut relationships = 0
+  let mut digest = ""
+  let mut markdown = ""
+  let losses : Array[@json.Json] = []
+
+  match report_load_info(bytes) {
+    Ok(info) => {
+      format_name = info.format().name()
+      members = info.member_count()
+      digest = report_fingerprint(info)
+    }
+    Err(_) => ()
+  }
+
+  match load_document(bytes) {
+    Ok(document) => {
+      sheets = document.sheets().length()
+      topics = document.topic_count()
+      depth = document.max_depth()
+      relationships = document.relationship_count()
+      let report = to_markdown(document)
+      markdown = report.markdown()
+      for loss in report.losses() {
+        losses.push(@json.to_json(loss))
+      }
+    }
+    Err(_) => ()
+  }
+
+  fields["format"] = @json.to_json(format_name)
+  fields["members"] = @json.to_json(members)
+  fields["sheets"] = @json.to_json(sheets)
+  fields["topics"] = @json.to_json(topics)
+  fields["depth"] = @json.to_json(depth)
+  fields["relationships"] = @json.to_json(relationships)
+  fields["digest"] = @json.to_json(digest)
+  fields["markdown"] = @json.to_json(markdown)
+  fields["losses"] = @json.Json::array(losses)
+  @json.Json::object(fields).stringify()
+}

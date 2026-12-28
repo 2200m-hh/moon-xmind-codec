@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>moon-xmind-codec · 浏览器 wasm-gc 演示</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <div class="hero-title">
+          <h1>moon-xmind-codec</h1>
+          <span id="wasm-badge" class="badge loading">wasm-gc 加载中…</span>
+        </div>
+        <p class="subtitle">
+          在浏览器里直接读取与校验 <code>.xmind</code>：内容指纹、主题树结构、ZIP 安全检查与 Markdown 导出。
+          全部由 MoonBit 编译的 <code>wasm-gc</code> 模块在本地计算，文件不上传任何服务器。
+        </p>
+        <p class="links">
+          <a href="https://github.com/2200m-hh/moon-xmind-codec" target="_blank" rel="noreferrer">GitHub 仓库</a>
+          <span>·</span>
+          <a href="https://mooncakes.io/docs/2200m-hh/moon-xmind-codec" target="_blank" rel="noreferrer">mooncakes.io</a>
+        </p>
+      </header>
+
+      <section class="controls card">
+        <h2>1. 选择样本或拖入你自己的文件</h2>
+        <div id="sample-buttons" class="sample-buttons" role="group" aria-label="内置离线样本"></div>
+        <label id="drop-zone" class="drop-zone" for="file-input">
+          <input id="file-input" type="file" accept=".xmind" />
+          <span class="drop-title">点击选择 <code>.xmind</code> 文件，或把文件拖到这里</span>
+          <span class="drop-hint">仅在你的浏览器内存中解析；不会发起上传请求</span>
+        </label>
+      </section>
+
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+      <section id="result-panel" class="card results" data-state="idle" aria-live="polite">
+        <div class="results-head">
+          <h2>2. 检查结果</h2>
+          <span id="result-file" class="muted">尚未选择样本</span>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-label">ZIP / 结构检查</div>
+            <div id="result-status" class="metric-value status">等待输入</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">格式</div>
+            <div id="result-format" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">ZIP 成员数</div>
+            <div id="result-members" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Sheets / Topics / 最大深度</div>
+            <div id="result-structure" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">关系数</div>
+            <div id="result-relationships" class="metric-value">—</div>
+          </div>
+        </div>
+
+        <div class="digest-block">
+          <div class="metric-label">规范化内容指纹（SHA-256，与 ZIP 打包方式无关）</div>
+          <code id="result-digest" class="digest">—</code>
+          <div id="result-check-detail" class="check-detail"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <h3>Markdown 导出</h3>
+            <pre id="result-markdown" class="output">—</pre>
+          </div>
+          <div class="panel">
+            <h3>丢失报告（<code># LOSS</code>）</h3>
+            <ul id="result-losses" class="loss-list">
+              <li class="muted">—</li>
+            </ul>
+            <p class="loss-note">
+              导出不会假装“完全无损”：未知字段、summary child、嵌套 detached 会在这里明确列出。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer muted">
+        提示：浏览器直接双击 <code>index.html</code>（<code>file://</code>）会被浏览器安全策略拦截 wasm 加载；请用
+        <code>python3 -m http.server 8765 -d web</code> 启动本地静态服务后访问。
+      </footer>
+    </main>
+
+    <script src="./samples.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
