@@ -1,0 +1,30 @@
+name: apply-r5
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-r5.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download, verify and push Round 5
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/hf1A6FdpKI" -o /tmp/p.tgz
+          echo "259ba366e7d437cf20df62a6cd0831bf9e7c6073b411b7408d0e8b0a1358f10e  /tmp/p.tgz" | sha256sum -c -
+          tar -xzf /tmp/p.tgz -C .
+          git config user.name "2200m-hh"
+          git config user.email "2200m-hh@users.noreply.github.com"
+          git add -A
+          git reset -q -- .github/workflows/apply-r5.yml
+          git commit -m "feat: 0.5.0 serialization-complete diff, JSON CLI, rich-note fidelity"
+          git push origin HEAD:main
