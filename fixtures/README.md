@@ -2,7 +2,7 @@
 
 用于 `.xmind` 编解码测试的真实样本、派生变体与边界/恶意样本。所有第三方样本均来自公开仓库，按原仓库许可证使用；派生变体由本项目脚本从样本内容重新打包生成，不再引入新的版权内容。
 
-当前清单：仓库内真实样本 5 个（`modern/` 4 + `legacy/` 1）、派生变体 14 个（`generated/`）、无效/边界样本 8 个（`invalid/`）；另在 [`external-corpus.json`](external-corpus.json) 固定了 19 个外部真实/恶意语料（按需下载、不入库）。
+当前清单：仓库内真实样本 5 个（`modern/` 4 + `legacy/` 1）、派生变体 15 个（`generated/`）、无效/边界样本 8 个（`invalid/`）；另在 [`external-corpus.json`](external-corpus.json) 固定了 19 个外部真实/恶意语料（按需下载、不入库）。
 
 ## 真实样本
 
@@ -50,6 +50,7 @@ python3 scripts/test_corpus.py             # 构建 CLI 并对 19 个样本做�
 | `generated/minimal-reordered.xmind` | DEFLATE level 9 + 反转 JSON 键序 | 证明对象键序不影响指纹 | `0564d11842347a624484531708b6b5e416734b08a8e950d32501e4fb8171d9b6` |
 | `generated/minimal-changed.xmind` | DEFLATE level 9 + 改标题 | 证明内容变化会改变指纹 | `c411266f5988f0c0495ccc7fb7b0176811f706cada9d31bc5fd512899f559a7b` |
 | `generated/modern-relations.xmind` | 手写现代 JSON + 固定时间戳 | 测试 relationships / boundaries / summaries / summary children 解析与 Markdown 往返 | `1d6bf216be879dbe6d8613bd2b86144b409be41f0aa1f2582403d71f890a7c0e` |
+| `generated/modern-lint-issues.xmind` | 手写现代 JSON：重复标签/重复主题 id、越界边界、空标题、悬空关系与 2 条关系 | 测试语义 Linter 的 3 Error + 2 Warning 与 Web Lint 面板（结构 `check` 仍 PASS） | `cdbf05b9c0dce1dcac2e3c23336cd3cc5741fe9db896eba14e10a897b297e966` |
 | `generated/minimal-diff.xmind` | 由 minimal 修改：删 Payment、加 Refund/Q3、加 note/relationship | 测试 `diff` 的新增/删除/字段变化 | `22db0e9da251a36080eb29023dae6f9ca1e3934987eea6a35cc8b73117b780e7` |
 | `generated/duplicate-id-left.xmind` | 手写 JSON：同一父节点下两个 `id: dup` 的主题（A、B） | 重复主题 id 按出现顺序对齐（基准） | `9bd32b8525fa4d75b4a9567ef7228ccf2164291c4fd125065b515df3065199b3` |
 | `generated/duplicate-id-right.xmind` | 同上，第二个重复 id 主题改名为 C | 只应报出 1 处 `B -> C` | `8bf0f8398454dda1707aa5529d5520ed9b1a00c2714a7724012b86fd916f22d0` |

@@ -46,5 +46,18 @@ exit=1
 # LOSS: summary child topics are not represented in Markdown
 
 == 7. native write-back: legacy content.xml -> modern .xmind ==
-export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+export: PASS format=content.json bytes=1159 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
 check: PASS format=content.json sheets=2 topics=15 relationships=1
+
+== 8. semantic lint finds broken ids / ranges / relationships (expected non-zero exit) ==
+lint: FAIL sheets=1 errors=3 warnings=2
+warning[duplicate-label] sheet=Lint Demo topic=root path=质量检查: duplicate label 'demo'
+error[invalid-boundary-range] sheet=Lint Demo topic=plan path=质量检查 / 计划: boundary 'b-range' range '(0,3)' is outside the valid child index range 0..=1
+error[duplicate-topic-id] sheet=Lint Demo topic=plan path=质量检查 / 重复 ID 的节点: duplicate topic id 'plan' (first seen at 质量检查 / 计划)
+warning[empty-title] sheet=Lint Demo topic=empty path=质量检查 / （无标题）: topic has an empty title
+error[dangling-relationship] sheet=Lint Demo topic=rel-bad path=relationships: relationship 'rel-bad': end2Id 'ghost' does not match any topic
+exit=1
+
+== 8b. clean document passes lint ==
+lint: PASS sheets=1 errors=0 warnings=0
+exit=0

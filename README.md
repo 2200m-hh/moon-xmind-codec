@@ -5,7 +5,7 @@
 
 用 MoonBit 编写的 `.xmind` 工具库与命令行工具：读取、结构校验、确定性内容指纹、主题树与元数据解析、Markdown 双向转换、结构化 diff、原生 `.xmind` 写回，以及零外部 import 的 `wasm-gc` 浏览器演示。
 
-> **版本说明**：mooncakes.io 当前已发布版本为 [`2200m-hh/moon-xmind-codec@0.1.0`](https://mooncakes.io/docs/2200m-hh/moon-xmind-codec)，包含读取、校验、指纹、Markdown 与 diff 等核心 API。本仓库 `main` 分支在此之上新增了**原生写回（`to_xmind_bytes` / `convert_xmind_bytes` 重新打包）、不可变 Builder API、CLI `export`、`report_json` 主题树字段、浏览器内导出下载**等能力；在 `0.1.1` 发布前，这些新能力请从源码构建使用（接口以 `src/pkg.generated.mbti` 为准）。
+> **版本说明**：本仓库 `main` 对应 `0.2.0`，在 `0.1.0` 的读取、校验、指纹、Markdown 与 diff 之上新增了**语义 Linter、资源保留写回、不可变 Builder、CLI `export` / `lint`、均衡思维导图 Web 工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）**等能力。`mooncakes.io` 已发布 `0.1.0`；如果 `moon search moon-xmind-codec` 尚未显示 `0.2.0`，请从源码构建使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
 
 ## 功能一览
 
@@ -13,23 +13,26 @@
 - **ZIP 安全校验**：在路径归一化之前检查中央目录原始成员名，拒绝绝对路径、盘符、反斜杠、冒号、控制字符、`.`/`..` 段、空段、Windows 尾随空格/点与重复成员名；要求「物理条目数 == EOCD 声明数 == 库解析唯一数」，并以无符号边界校验本地头偏移与 `compressed_size`。资源上限：最多 4,096 个成员、单成员解压 16 MiB、总解压 64 MiB。
 - **受预算约束的流式解压**：使用 MoonBit core `compress/flate` 的带输出上限接口按真实解出长度拦截压缩炸弹（不采信头部声明大小），随后校验 CRC-32；损坏的 Huffman 流返回可读错误而不是 panic。
 - **主题树模型**：Sheet / Topic / `children.attached` / `detached` / `summary`、备注、标签、标记、href、boundaries、summaries、sheet 级 relationships；未知 JSON 字段原样保留；现代 JSON 与旧版 XML 统一投影，共用 512 层嵌套上限（超限返回错误，不栈溢出）。
+- **语义 Linter**：检查重复画布 / 主题 / 关系 id、悬空关系、悬空概要主题、非法边界与概要范围（Error），以及空标题与重复标签（Warning）；提供库 API、CLI `lint`（有 Error 退出 1）、`report_json.lint` 与 Web Lint 面板。
 - **确定性内容指纹**：RFC 8785 风格的规范化 JSON（键按 UTF-16 code unit 排序、ECMAScript `ToString` 兼容数字、保留 Unicode）再做 SHA-256；与 ZIP 压缩级别、成员集合、JSON 键序无关。
 - **Markdown 双向转换**：保留 `@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出时明确给出 `# LOSS:` 丢失报告，不假装无损。
 - **结构化 diff**：按 ID 对齐主题与关系，报告新增 / 删除 / 标题 / 备注 / 标签 / 标记 / 关系变化。
-- **原生 `.xmind` 写回**：把解析后的文档（现代版、旧版，或 `from_markdown` 得到的文档）重新打包为现代 `content.json` 包（标准 ZIP + DEFLATE `content.json` + `manifest.json` + `metadata.json`）；同一文档导出字节确定且为固定点（再导出字节完全一致）。
+- **原生 `.xmind` 写回**：把解析后的文档（现代版、旧版，或 `from_markdown` 得到的文档）重新打包为现代 `content.json` 包（标准 ZIP + DEFLATE `content.json` + `manifest.json` + `metadata.json`）；同一文档导出字节确定且为固定点（再导出字节完全一致）。`convert_xmind_bytes` 与 `Document::to_xmind_bytes_preserving` 保留原包 `resources/`、`Thumbnails/`、`attachments/` 二进制资源成员，并写入 `manifest.json` 的 `file-entries`。
 - **不可变 Builder**：纯 MoonBit 构造/编辑文档：`new_topic` / `with_*` / `add_child` / `add_detached` / `add_summary_child` / `add_boundary` / `add_summary` / `new_sheet` / `Sheet::add_relationship` / `new_document`。
-- **CLI**：`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export`。
-- **`report_json` 与 `wasm-gc` 演示**：一次输出检查结果、指纹、Markdown、丢失项与主题树 JSON；浏览器内纯本地运行，可交互浏览 SVG 主题树、查看节点详情与画布切换，并在浏览器内重新导出 `.xmind` 下载。
+- **CLI**：`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint`。
+- **`report_json` 与 `wasm-gc` 演示**：一次输出检查结果、指纹、Markdown、丢失项、`lint` 与主题树 JSON；浏览器内纯本地运行，提供均衡思维导图工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / 节点详情 / 画布切换）、Lint 面板、`.xmind` 与独立 SVG 下载。
 
 ## 安装
 
-### 作为 MoonBit 库（mooncakes 0.1.0）
+### 作为 MoonBit 库（mooncakes）
 
 ```bash
 moon add 2200m-hh/moon-xmind-codec
 ```
 
-### 从源码构建（包含本分支新增的写回 / Builder / `export` 能力）
+> `mooncakes.io` 当前可检索到的发布版本为 `0.1.0`；要使用 `0.2.0` 的 Linter、资源保留写回与 Web 工作台，请按下节从源码构建，或在 `moon publish` 后升级。
+
+### 从源码构建（仓库最新版本）
 
 先安装 MoonBit 工具链（<https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc3`**（当前在 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218` 下验证；用 `moon version --all` 查看版本）；JS 后端需要 Node.js，浏览器测试需要 Node.js ≥ 22 与 Chrome/Chromium。
 
@@ -50,7 +53,8 @@ node _build/js/debug/build/cmd/cmd.js check fixtures/legacy/demo.xmind
 | `check <file.xmind>` | ZIP 安全 + 内容解析 + 主题树检查 | 成功 0，失败 1 |
 | `markdown <file.xmind>` | 导出 Markdown 并逐条打印 `# LOSS:` | 成功 0，失败 1 |
 | `diff <left.xmind> <right.xmind>` | 比较两份文档，输出 `+` / `-` / `~` | 无差异 0，有差异 1，失败 1 |
-| `export <input.xmind\|input.md> <output.xmind>` | 原生写回：`.xmind`（现代/旧版）或 Markdown 转为现代 `.xmind` | 成功 0，失败 1 |
+| `export <input.xmind\|input.md> <output.xmind>` | 原生写回：`.xmind`（现代/旧版）或 Markdown 转为现代 `.xmind`；自动保留 `resources/` / `Thumbnails/` / `attachments/` 资源成员 | 成功 0，失败 1 |
+| `lint <file.xmind>` | 语义检查：重复 id、悬空关系/概要、非法范围、空标题、重复标签 | 无 Error（0）或仅 Warning（0），有 Error 或读包失败 1 |
 
 无参数或缺少操作数时打印 usage 并以退出码 2 结束；输入无法读取、格式非法或写出失败时打印单行 `error: ...` 原因。
 
@@ -62,6 +66,8 @@ moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmi
 moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
 moon run src/cmd --target js -- export fixtures/legacy/demo.xmind /tmp/converted.xmind
 moon run src/cmd --target js -- export path/to/notes.md /tmp/from-markdown.xmind
+moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
+moon run src/cmd --target js -- lint fixtures/generated/modern-relations.xmind
 ```
 
 示例输出（路径随机器变化）：
@@ -82,8 +88,11 @@ diff: 5 change(s)
 + topic Roadmap / Roadmap / Q2 / Refund
 + topic Roadmap / Roadmap / Q3
 + relationship rel-q2-q3
-export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+export: PASS format=content.json bytes=1159 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+lint: PASS sheets=1 errors=0 warnings=0
 ```
+
+有语义问题时 `lint` 逐条列出 `warning[...]` / `error[...]`，首行汇总为 `lint: FAIL sheets=N errors=N warnings=N`，并以退出码 1 结束：参见 `fixtures/generated/modern-lint-issues.xmind`（3 个 Error、2 个 Warning）。
 
 恶意样本 `fixtures/invalid/traversal.xmind` 的 `check` 会以退出码 1 结束并提示 `check: FAIL unsafe member ../evil.txt: parent-directory segment`。
 
@@ -96,10 +105,11 @@ export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad00
 | 分类 | API（`@moon-xmind-codec.` 前缀） |
 |---|---|
 | 读取 / 校验 | `load_bytes`、`load_document`、`check_bytes`、`summary`、`fingerprint`、`fingerprint_json`、`canonical_digest`、`canonical_json` |
-| 写回 / 转换 | `to_xmind_bytes`、`to_xmind_json`、`Document::to_xmind_bytes`、`Document::to_xmind_json`、`document_to_xmind_bytes`、`markdown_to_xmind_bytes`、`convert_xmind_bytes` |
+| 写回 / 转换 | `to_xmind_bytes`、`to_xmind_json`、`Document::to_xmind_bytes`、`Document::to_xmind_bytes_preserving`、`Document::to_xmind_json`、`document_to_xmind_bytes`、`markdown_to_xmind_bytes`、`convert_xmind_bytes` |
+| 语义检查 | `lint_bytes`、`lint_document`、`lint_json`、`LintReport::to_string` / `to_json` / `is_clean` / `error_count` / `warning_count`、`LintIssue::to_string` |
 | Markdown / diff | `to_markdown`、`from_markdown`、`diff_documents` |
 | 构造编辑 | `new_topic`、`new_sheet`、`new_document`、`Topic::with_title` / `with_id` / `with_notes` / `with_href` / `with_labels` / `with_markers`、`Topic::add_child` / `add_detached` / `add_summary_child` / `add_boundary` / `add_summary`、`Sheet::with_title` / `with_root` / `add_relationship` |
-| Web / 集成 | `report_json`（返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `tree`） |
+| Web / 集成 | `report_json`（返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `lint` / `tree`） |
 
 示意代码（Builder → 原生 `.xmind` → 检查与指纹）：
 
@@ -127,7 +137,7 @@ fn build_demo() -> Unit raise {
 
 ## 浏览器演示（wasm-gc）
 
-`web/xmind-codec.wasm` 是编译产物（约 305 KB，随工具链版本变化，**零外部 import**，不入库）。一条命令即可从源码构建并启动本地静态服务：
+`web/xmind-codec.wasm` 是编译产物（约 315 KB，随工具链版本变化，**零外部 import**，不入库）。一条命令即可从源码构建并启动本地静态服务：
 
 ```bash
 bash scripts/build-web.sh
@@ -137,10 +147,11 @@ python3 -m http.server 8765 -d web
 
 页面能力（全部在本地浏览器内计算，不上传文件、不请求外部资源）：
 
-- 8 个内置离线样本：现代 JSON 基线、STORED 重打包、键序反转、修改标题、旧版 `content.xml`、关系/边界/概要、备注/标签/外链、`../` 路径逃逸攻击包；
+- 10 个内置离线样本：现代 JSON 基线、STORED 重打包、键序反转、修改标题、旧版 `content.xml`、关系/边界/概要、备注/标签/外链、语义 Lint 问题例子（3 Error + 2 Warning）、真实 XMind 应用包（含缩略图）、`../` 路径逃逸攻击包；
 - 检查结果面板：PASS/FAIL、格式、ZIP 成员数、Sheets / Topics / 最大深度、关系数、规范化 SHA-256 指纹、`check` 详情、Markdown 只读导出与 `# LOSS:` 丢失报告；
-- **主题树可视化**：SVG 树形布局（子主题 / 游离主题 `◇` / 概要主题 `◈` 不同配色与线型），多画布（sheet）标签切换，节点点击或键盘 Enter/Space 查看右侧详情（备注、标签、标记、外链、边界、概要），以及本画布关系列表；
-- **浏览器内导出**：`导出当前文档 .xmind` 直接下载由 wasm 重新打包的现代包；`Markdown 编辑` 文本框可修改导出后的 Markdown，点击 `从 Markdown 导出 .xmind` 重新生成并下载 `.xmind`；非法输入给出干净错误提示且不产生下载；
+- **语义 Lint 面板**：逐条展示 Error / Warning 的规则名、位置与说明，与结构检查分离（结构 PASS 但 lint 有 Error 时仍可导出）；无问题时显示 PASS；
+- **均衡思维导图工作台**：主题按左右分支均衡排布（子主题 / 游离主题 `◇` / 概要主题 `◈` 不同配色与线型），初始自动适应画布宽度；支持节点折叠/展开（`−` / `+`）、标题/备注/标签/标记/外链搜索高亮与弱化、缩放（`−` / `+` / `适应` / 25%–250% 区间）、边界框与关系弧线/标签；多画布（sheet）标签切换，节点点击或键盘 Enter/Space 查看右侧详情（备注、标签、标记、外链、边界、概要），以及本画布关系列表；
+- **浏览器内导出**：`导出当前文档 .xmind` 直接下载由 wasm 重新打包的现代包，并保留原包 `resources/` / `Thumbnails/` / `attachments/` 资源成员；`Markdown 编辑` 文本框可修改导出后的 Markdown，点击 `从 Markdown 导出 .xmind` 重新生成并下载 `.xmind`；`导出 SVG` 下载当前画布的独立矢量图（内嵌样式、标题、背景与关系/边界）；非法输入给出干净错误提示且不产生下载；
 - 支持选择或拖拽自己的 `.xmind` 文件；所有来自卡片的文本通过 `textContent` 写入 DOM，避免不可信标题注入 HTML；
 - 浏览器需支持 Wasm-GC（Chrome/Edge 119+、Firefox 120+、Safari 18.2+ 等现代版本）。`file://` 直接双击会被浏览器拦截 wasm 加载，请使用上方的 `http.server`。
 
@@ -151,7 +162,7 @@ bash scripts/build-web.sh   # moon build --target wasm-gc --release 并生成 we
 bash scripts/test-web.sh    # 需要 Node.js >= 22 与 Chrome/Chromium：跑 wasm 直测 + 无头浏览器端到端测试
 ```
 
-`scripts/test-web.mjs` 覆盖：零外部 import 断言；11 个 wasm 导出存在性；8 个内置样本报告与主题树断言；每个有效样本的写回导出在 wasm 内重新分析后「指纹 / Markdown / 主题树 / 计数」保持一致且导出为字节固定点；路径逃逸包导出失败且不泄露源码位置；Markdown → `.xmind` 导出与空/非法 UTF-8 错误；鼠标与键盘选择节点、详情字段、画布切换（7→8 节点）、关系列表；文件选择上传、拖拽拒绝、`导出当前文档` 与 `从 Markdown 导出` 两条真实浏览器下载链路（下载文件回读校验）；页面零未捕获异常与零外部请求。
+`scripts/test-web.mjs` 覆盖：零外部 import 断言；11 个 wasm 导出存在性；10 个内置样本报告、Lint 状态与主题树断言；每个有效样本的写回导出在 wasm 内重新分析后「指纹 / Markdown / 主题树 / 计数」保持一致且导出为字节固定点；路径逃逸包导出失败且不泄露源码位置；Markdown → `.xmind` 导出与空/非法 UTF-8 错误；鼠标与键盘选择节点、详情字段、画布切换（7→8 节点）、关系列表；均衡布局左右分支、边界框与关系弧线/标签、折叠/展开、搜索高亮/弱化、缩放（放大 / 缩小 / 适应）、Lint 面板逐条断言、SVG 下载内容校验；真实应用包导出保留 `Thumbnails/thumbnail.png` 且剔除 `content.xml`；文件选择上传、拖拽拒绝、`导出当前文档`、`从 Markdown 导出`、`导出 SVG` 与真实应用包导出共 4 条浏览器下载链路（下载文件回读校验）；页面零未捕获异常与零外部请求。
 
 ## 测试与质量门禁
 
@@ -168,9 +179,9 @@ python3 scripts/test_export_cli.py
 python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 ```
 
-- **库测试 72 条**（2026-12-28 实测）：wasm / wasm-gc / js / native 四个后端 debug 与 `--release` 均通过。包含规范化 JSON / 数字边界、ZIP 安全与伪造结构、旧版 XML、关系边界概要、Markdown 往返与 loss 报告、diff、`report_json`、写回往返，以及纯 MoonBit 属性/fuzz 测试（`src/property_test.mbt`：SplitMix64 确定性 PRNG，随机 Builder 文档往返、随机 Markdown 往返、随机包变异与纯随机字节 fuzz 共 2 fixture × 120 轮、随机 JSON/Markdown 文本 fuzz、1500 层拒绝 / 512 层接受、513 层 JSON 拒绝）。
-- **CLI 写回端到端** `scripts/test_export_cli.py`：独立用 Python `zipfile` 校验导出的现代包（成员、CRC、解压），往返 `diff: identical`，以及损坏 DEFLATE 流、谎报大小、CRC 篡改、50 MB 压缩炸弹（`OutputLimitExceeded` 拦截）、路径逃逸与缺失文件等错误分支（均要求干净 stderr、无 panic、无源码位置泄露）。
-- **外部真实语料** `fixtures/external-corpus.json` + `scripts/fetch_corpus.py` + `scripts/test_corpus.py`：19 个来自 9 个公开仓库、固定 commit 的 `.xmind` 样本（18 个有效：8 个 `content.json`、10 个 `content.xml`；1 个恶意包），共 1,083,564 字节，按 SHA-256 校验下载到 `fixtures/corpus/`（gitignore）；每个有效样本依次通过 `check`、`export`、Python `zipfile` CRC/解压校验、与原始内容 `diff: identical`、二次导出字节一致；无效样本被干净拒绝。
+- **库测试 83 条**（2026-12-28 实测）：wasm / wasm-gc / js / native 四个后端 debug 与 `--release` 均通过。包含规范化 JSON / 数字边界、ZIP 安全与伪造结构、旧版 XML、关系边界概要、Markdown 往返与 loss 报告、diff、`report_json`、语义 Lint（9 条：重复 id、悬空关系/概要、非法边界/概要范围、空标题、重复标签、JSON 错误形状）、写回往返与资源保留，以及纯 MoonBit 属性/fuzz 测试（`src/property_test.mbt`：SplitMix64 确定性 PRNG，随机 Builder 文档往返、随机 Markdown 往返、随机包变异与纯随机字节 fuzz 共 2 fixture × 120 轮、随机 JSON/Markdown 文本 fuzz、1500 层拒绝 / 512 层接受、513 层 JSON 拒绝）。
+- **CLI 写回端到端** `scripts/test_export_cli.py`：独立用 Python `zipfile` 校验导出的现代包（成员、CRC、解压），往返 `diff: identical`；第 7 节验证 `resources/` / `Thumbnails/` / `attachments/` 资源成员与 `manifest.json` 保留；第 8 节验证 `lint` 子命令的成功 / 失败输出与退出码；以及损坏 DEFLATE 流、谎报大小、CRC 篡改、50 MB 压缩炸弹（`OutputLimitExceeded` 拦截）、路径逃逸与缺失文件等错误分支（均要求干净 stderr、无 panic、无源码位置泄露）。
+- **外部真实语料** `fixtures/external-corpus.json` + `scripts/fetch_corpus.py` + `scripts/test_corpus.py`：19 个来自 9 个公开仓库、固定 commit 的 `.xmind` 样本（18 个有效：8 个 `content.json`、10 个 `content.xml`；1 个恶意包），共 1,083,564 字节，按 SHA-256 校验下载到 `fixtures/corpus/`（gitignore）；每个有效样本依次通过 `check`、`lint`、`export`、Python `zipfile` CRC/解压与资源成员保留校验、与原始内容 `diff: identical`、二次导出字节一致；无效样本被干净拒绝。
 - **CI**（`.github/workflows/ci.yml`）：`check` job 在 Ubuntu / macOS / Windows 三系统上执行 check / build all / build wasm-gc release / fmt / test all debug 与 release / `git diff --check`；`web-demo` job 执行链接检查、stats、内置样本新鲜度、CLI export 端到端、外部语料往返、离线 demo 输出逐字节比对与真实 Chrome 无头浏览器测试。
 
 ## 已验证事实（2026-12-28）
@@ -181,19 +192,20 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - 19 个外部固定语料样本：18 个有效样本全部完成 `check` → `export` → Python `zipfile` 校验 → `diff: identical` → 二次导出字节一致；1 个无效样本被拒绝并返回干净错误。
 - 写回使用 MoonBit core `compress/flate` 的 DEFLATE 压缩 + 显式 CRC-32，写出的包经 Python `zipfile` 与 `unzip -t` 独立测试可解压且 CRC 正确；同一文档两次导出字节完全一致，导出再导出为固定点。
 - 损坏 DEFLATE 流 fuzz（300 个破坏样本）0 崩溃、0 源码位置泄露；谎报声明大小 1024、实际解压 50,000,000 字节的压缩炸弹被 `OutputLimitExceeded(limit=16777216, ...)` 在约 140 ms 内拦截。
-- 行数（`python3 scripts/stats.py`）：非测试源文件 15 个，原始 4,009 行；去空行/注释严格口径 **3,250 行**。
-- 浏览器端到端：wasm 直测 + Chromium 无头浏览器 8 样本、SVG 主题树/详情/画布切换/关系列表、2 条真实下载导出链路、上传与拖拽全部通过；零异常、零外部请求；截图人工复核版式。
+- 语义 Lint 示例 `fixtures/generated/modern-lint-issues.xmind` 结构检查 PASS（1 sheet / 6 topics），Lint 报告 3 Error + 2 Warning（`duplicate-label`、`invalid-boundary-range`、`duplicate-topic-id`、`empty-title`、`dangling-relationship`）；真实应用包 `real-app-fixture.xmind` 导出后为 4 成员（3 个核心成员 + `Thumbnails/thumbnail.png`），不再包含占位 `content.xml`。
+- 行数（`python3 scripts/stats.py`）：非测试源文件 16 个，原始 4,741 行；去空行/注释严格口径 **3,865 行**。
+- 浏览器端到端：wasm 直测 + Chromium 无头浏览器 10 样本、均衡思维导图（左右分支 / 边界框 / 关系弧线）、折叠 / 搜索 / 缩放、Lint 面板、页面详情/画布切换/关系列表、4 条真实下载（`.xmind` ×3 + `.svg`）、上传与拖拽全部通过；零异常、零外部请求；截图人工复核版式（初始自适应缩放 72%，完整显示左右分支与边界框）。
 
 ## 已知限制
 
 - 数字渲染走 ECMAScript `ToString` 兼容路径：`1e21` 与 `1000000000000000000000`、`-0` 与 `0`、超 2^53 整数等价写法指纹一致；极端次正规数（如 `5e-324`）未逐一验证。
 - 旧版 `content.xml` 已结构化解析并生成内容指纹，但 `styles.xml`、`comments.xml` 尚未保留；旧版转现代写回只保留主题树、关系、边界、概要等逻辑内容，不保留样式/主题/评论。由于旧版投影到现代 JSON 时结构变化，其规范化指纹会随格式升级而变化（`diff_documents` 与原版比较为 0 差异）。
-- 写回产出统一为现代 `content.json` 包，只包含 `content.json`、`metadata.json`、`manifest.json` 三个成员（固定时间戳，保证跨后端字节确定）；原包里的 `raw` 未知 JSON 字段（如样式对象）会随 `content.json` 保留，但缩略图、图片资源本体（`xap:resources/...`）与旧版 `styles.xml`/`comments.xml` 不会复制，引用图片资源的样本在写回后资源链接会失效。
+- 写回产出统一为现代 `content.json` 包（固定时间戳，保证跨后端字节确定）。`to_xmind_bytes` / `markdown_to_xmind_bytes` 只写 `content.json`、`metadata.json`、`manifest.json` 三个核心成员；`convert_xmind_bytes` 与 `Document::to_xmind_bytes_preserving(original)` 会保留 `original` 包中的 `resources/`、`Thumbnails/`、`attachments/` 二进制资源成员并登记进 `manifest.json`。旧版 `styles.xml`、`comments.xml`、`Revisions/` 快照与占位旧 `content.xml` 不保留；`raw` 未知 JSON 字段（如样式对象）随 `content.json` 保留；`to_xmind_bytes` 直接调用时不会自动复制资源。
 - Markdown 往返不保留未知 JSON 字段、summary child topics 与嵌套 detached topics；导出时会以 `# LOSS:` 明确列出。根级 detached topics 由 `## Detached` 表示，不再误报为丢失。
 - ZIP 安全在归一化前检查原始成员名并做物理结构校验；资源上限为 4,096 成员 / 单成员 16 MiB / 总计 64 MiB，解压在到达上限前按块中止（不先完整膨胀）；不支持加密 ZIP、ZIP64 与系统性非 UTF-8 文件名模糊测试。
 - 主题嵌套上限 512 层；Markdown 导入同样前置拦截超深缩进（512 层上限，1500 层返回错误而非栈溢出）。
 - 兼容性结论基于仓库样本与 19 个固定外部语料，不声称覆盖所有 XMind 版本或全部特性。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含本分支新增的写回、Builder、CLI `export` 与主题树导出能力。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含 `0.2.0` 的语义 Linter、资源保留写回、CLI `lint` 与均衡思维导图工作台能力。
 
 ## 材料
 
@@ -202,7 +214,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - [证据索引](docs/EVIDENCE.md)：每条声明 → 代码 → 测试 → 命令与实测记录。
 - [三分钟演示](docs/DEMO.md) 与离线输出 [`docs/demo-output.txt`](docs/demo-output.txt)。
 - [样本说明](fixtures/README.md)：仓库夹具来源与许可证、派生变体，以及 [`fixtures/external-corpus.json`](fixtures/external-corpus.json) 固定外部真实语料（commit、SHA-256、许可证）。
-- 浏览器演示：`web/`（`wasm-gc` + 8 个内置样本 + SVG 主题树 + 浏览器导出），测试入口 `scripts/test-web.sh`。
+- 浏览器演示：`web/`（`wasm-gc` + 10 个内置样本 + 均衡思维导图工作台 + Lint 面板 + `.xmind` / SVG 导出），测试入口 `scripts/test-web.sh`。
 
 ## 样本与许可证
 
@@ -230,4 +242,5 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 6. ✅ 多系统 CI（三系统矩阵 + all-target debug/release 测试）、外部固定语料往返与最小 `wasm-gc` 浏览器示例。
 7. ✅ 原生 `.xmind` 写回、不可变 Builder、CLI `export`、属性/fuzz 测试。
 8. ✅ 浏览器 SVG 主题树、节点详情、画布切换与浏览器内 `.xmind` 导出下载。
-9. 后续：发布包含写回能力的 `0.1.1` 到 mooncakes.io；扩展样式 / 主题保真与更多版本兼容样本。
+9. ✅ 语义 Linter（核心 + CLI + `report_json` + Web 面板）、资源保留写回、均衡思维导图工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）。
+10. 后续：发布 `0.2.0` 到 mooncakes.io（若尚未发布）；扩展样式 / 主题保真与更多版本兼容样本。

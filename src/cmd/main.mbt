@@ -1,7 +1,7 @@
 ///|
 fn usage_and_exit() -> Unit {
   println(
-    "usage: moon-xmind-codec <inspect|fingerprint|check|markdown> <file.xmind>",
+    "usage: moon-xmind-codec <inspect|fingerprint|check|markdown|lint> <file.xmind>",
   )
   println("       moon-xmind-codec diff <left.xmind> <right.xmind>")
   println(
@@ -30,14 +30,6 @@ fn read_input(path : String) -> Bytes {
 fn looks_like_markdown(path : String) -> Bool {
   let lower = path.to_lower()
   lower.has_suffix(".md") || lower.has_suffix(".markdown")
-}
-
-///|
-fn exported_package_digest(out_bytes : Bytes) -> String {
-  let info = @xmind.load_bytes(out_bytes) catch { _ => return "error" }
-  @xmind.fingerprint(info) catch {
-    _ => "error"
-  }
 }
 
 ///|
@@ -74,10 +66,18 @@ fn run_export(input_path : String, output_path : String) -> Unit {
       return
     }
   }
+  let info = @xmind.load_bytes(out_bytes) catch {
+    error => {
+      println("error: internal write verification failed: \{error}")
+      @env.exit(1)
+      return
+    }
+  }
+  let digest = @xmind.fingerprint(info) catch { _ => "error" }
   match @xmind.load_document(out_bytes) {
     Ok(document) =>
       println(
-        "export: PASS format=content.json bytes=\{out_bytes.length()} sheets=\{document.sheets().length()} topics=\{document.topic_count()} digest=\{exported_package_digest(out_bytes)}",
+        "export: PASS format=content.json bytes=\{out_bytes.length()} members=\{info.member_count()} sheets=\{document.sheets().length()} topics=\{document.topic_count()} digest=\{digest}",
       )
     Err(message) => {
       println("error: internal write verification failed: " + message)
@@ -178,6 +178,19 @@ fn main {
         Ok(message) => println(message)
         Err(message) => {
           println(message)
+          @env.exit(1)
+        }
+      }
+    "lint" =>
+      match @xmind.lint_bytes(bytes) {
+        Ok(report) => {
+          println(report.to_string())
+          if !report.is_clean() {
+            @env.exit(1)
+          }
+        }
+        Err(message) => {
+          println("error: " + message)
           @env.exit(1)
         }
       }

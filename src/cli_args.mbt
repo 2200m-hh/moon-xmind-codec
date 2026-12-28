@@ -13,7 +13,8 @@ pub fn is_command(value : String) -> Bool {
   value == "check" ||
   value == "markdown" ||
   value == "diff" ||
-  value == "export"
+  value == "export" ||
+  value == "lint"
 }
 
 ///|

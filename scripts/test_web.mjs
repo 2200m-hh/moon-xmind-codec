@@ -25,6 +25,8 @@ const SAMPLES_JS = path.join(WEB_DIR, "samples.js");
 const DIGEST_BASE = "e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22";
 const DIGEST_CHANGED = "f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123";
 const DIGEST_METADATA = "43ef366ef4f00a6ebfbe6ad58c7d47eb5c307aabee8dc44794a50aafa2d7fc3c";
+const DIGEST_LINT = "cff98be726b24edafff6d02c2614a152b0b79d57b1edcf0775c7cbf491ecd91f";
+const DIGEST_REALAPP = "4c1d7c79ce99c3debf25a49874e5a22c054971335abc8fd88eff3ad06b955f66";
 
 const EXPORT_FUNCTIONS = [
   "xmind_reset_input",
@@ -56,6 +58,27 @@ const EXPECT = {
   legacy: { ok: true, rc: 0, format: "content.xml", sheets: 2, topics: 15, relationships: 1 },
   relations: { ok: true, rc: 0, format: "content.json", relationships: 1 },
   metadata: { ok: true, rc: 0, format: "content.json", digest: DIGEST_METADATA, topics: 3, sheets: 1 },
+  lint: {
+    ok: true,
+    rc: 0,
+    format: "content.json",
+    digest: DIGEST_LINT,
+    topics: 6,
+    sheets: 1,
+    relationships: 2,
+    lint: { state: "fail", errors: 3, warnings: 2, issues: 5 },
+  },
+  realapp: {
+    ok: true,
+    rc: 0,
+    format: "content.json",
+    digest: DIGEST_REALAPP,
+    topics: 6,
+    sheets: 1,
+    relationships: 0,
+    members: 6,
+    lint: { state: "pass", errors: 0, warnings: 0, issues: 0 },
+  },
   traversal: {
     ok: false,
     rc: 1,
@@ -74,20 +97,30 @@ function assertReport(sample, report, rc) {
   if (expected.digest !== undefined) assert.equal(report.digest, expected.digest);
   if (expected.topics !== undefined) assert.equal(report.topics, expected.topics);
   if (expected.sheets !== undefined) assert.equal(report.sheets, expected.sheets);
+  if (expected.members !== undefined) assert.equal(report.members, expected.members);
   if (expected.relationships !== undefined) {
     assert.equal(report.relationships, expected.relationships);
   }
   if (expected.check !== undefined) assert.equal(report.check, expected.check);
   assert.ok(Array.isArray(report.losses), `${sample.id}: losses must be an array`);
   assert.ok(Array.isArray(report.tree), `${sample.id}: tree must be an array`);
+  assert.ok(report.lint && typeof report.lint === "object", `${sample.id}: report.lint object`);
+  assert.ok(Array.isArray(report.lint.issues), `${sample.id}: report.lint.issues array`);
   if (report.ok) {
     assert.ok(report.markdown.startsWith("#"), `${sample.id}: markdown export should start with heading`);
     assert.ok(report.tree.length >= 1, `${sample.id}: tree should contain at least one sheet`);
     assert.ok(report.tree[0].root, `${sample.id}: tree sheet should expose a root topic`);
+    const expectedLint = expected.lint || { errors: 0, warnings: 0, issues: 0 };
+    assert.equal(report.lint.errors, expectedLint.errors, `${sample.id}: lint errors`);
+    assert.equal(report.lint.warnings, expectedLint.warnings, `${sample.id}: lint warnings`);
+    assert.equal(report.lint.issues.length, expectedLint.issues, `${sample.id}: lint issue count`);
+    assert.equal(report.lint.ok, expectedLint.errors === 0, `${sample.id}: lint.ok`);
   } else {
     assert.equal(report.digest, "", `${sample.id}: failed package must not emit digest`);
     assert.equal(report.markdown, "", `${sample.id}: failed package must not emit markdown`);
     assert.equal(report.tree.length, 0, `${sample.id}: failed package must not emit tree`);
+    assert.equal(report.lint.ok, false, `${sample.id}: lint.ok on failed package`);
+    assert.equal(report.lint.issues.length, 0, `${sample.id}: no lint issues on failed package`);
   }
 }
 
@@ -210,6 +243,16 @@ async function testWasmDirect(samples) {
     const third = callExportXmind(ex, first.bytes);
     assert.equal(third.rc, 0);
     assert.deepEqual(Array.from(third.bytes), Array.from(first.bytes), `${sample.id}: export is a fixed point`);
+    if (sample.id === "realapp") {
+      // The XMind desktop fixture carries non-logical resource members; converting
+      // keeps them (and lists them in manifest.json) instead of silently dropping them.
+      assert.equal(original.members, 6, "realapp fixture starts with 6 ZIP members");
+      assert.equal(first.bytes.length > 300, true, "realapp export non-trivial");
+      const rawZip = Buffer.from(first.bytes).toString("latin1");
+      assert.ok(rawZip.includes("Thumbnails/thumbnail.png"), "realapp export keeps thumbnail member");
+      assert.ok(!rawZip.includes("content.xml"), "realapp export drops legacy content.xml placeholder");
+      assert.equal(reanalyzed.report.members, 4, "realapp export has 3 core members + thumbnail");
+    }
   }
 
   // Invalid package export fails cleanly with no leaked source locations.
@@ -496,7 +539,11 @@ async function testBrowser(samples, screenshotPath) {
           detailTitle: document.getElementById("topic-detail-title")?.textContent || "",
           exportDisabled: document.getElementById("export-current").disabled,
           markdownExportDisabled: document.getElementById("export-markdown").disabled,
+          exportSvgDisabled: document.getElementById("export-svg").disabled,
           editorValue: document.getElementById("markdown-editor").value,
+          lintBlockState: document.getElementById("lint-block").dataset.state,
+          lintState: __xmindDemo.getLintState(),
+          lintItems: document.querySelectorAll("#lint-issues .lint-item").length,
           treeStateApi: __xmindDemo.getTreeState(),
         };
       })()`);
@@ -515,6 +562,18 @@ async function testBrowser(samples, screenshotPath) {
         assert.equal(view.markdownExportDisabled, false, `${sample.id}: markdown export enabled`);
         assert.equal(view.editorValue, view.md, `${sample.id}: markdown editor prefilled`);
         assert.equal(view.treeStateApi.nodes, view.treeNodes, `${sample.id}: getTreeState().nodes`);
+        const expectedLint = expected.lint || { state: "pass", errors: 0, warnings: 0, issues: 0 };
+        assert.equal(view.lintBlockState, expectedLint.state, `${sample.id}: lint panel state`);
+        assert.equal(view.lintState.state, expectedLint.state, `${sample.id}: lint API state`);
+        assert.equal(view.lintState.errors, expectedLint.errors, `${sample.id}: lint panel errors`);
+        assert.equal(view.lintState.warnings, expectedLint.warnings, `${sample.id}: lint panel warnings`);
+        assert.equal(view.lintState.issues.length, expectedLint.issues, `${sample.id}: lint panel issue rows`);
+        assert.equal(view.lintItems, expectedLint.issues, `${sample.id}: lint issue list items`);
+        const lintLabel = expectedLint.state === "fail" ? "FAIL" : expectedLint.state === "warn" ? "WARN" : "PASS";
+        assert.ok(view.lintState.status.startsWith(lintLabel), `${sample.id}: lint status prefix`);
+        assert.ok(view.lintState.status.includes(`${expectedLint.errors} 个 Error`), `${sample.id}: lint error count text`);
+        assert.ok(view.lintState.status.includes(`${expectedLint.warnings} 个 Warning`), `${sample.id}: lint warning count text`);
+        assert.equal(view.exportSvgDisabled, false, `${sample.id}: SVG export enabled`);
       } else {
         assert.equal(view.treeState, "fail", `${sample.id}: failed package tree state`);
         assert.equal(view.treeNodes, 0, `${sample.id}: failed package has no tree nodes`);
@@ -523,6 +582,12 @@ async function testBrowser(samples, screenshotPath) {
         assert.equal(view.detailTitle, "", `${sample.id}: failed package has no detail title`);
         assert.equal(view.exportDisabled, true, `${sample.id}: export disabled on failed package`);
         assert.equal(view.markdownExportDisabled, true, `${sample.id}: markdown export disabled on fail`);
+        assert.equal(view.exportSvgDisabled, true, `${sample.id}: SVG export disabled on fail`);
+        assert.equal(view.lintBlockState, "idle", `${sample.id}: lint panel idle on failed package`);
+        assert.equal(view.lintState.state, "idle", `${sample.id}: lint API idle on failed package`);
+        assert.equal(view.lintState.issues.length, 0, `${sample.id}: no lint rows on failed package`);
+        assert.equal(view.lintItems, 0, `${sample.id}: no lint list items on failed package`);
+        assert.ok(view.lintState.status.includes("包未通过检查"), `${sample.id}: failed package lint status`);
       }
     }
 
@@ -559,6 +624,16 @@ async function testBrowser(samples, screenshotPath) {
       const summaryEdges = document.querySelectorAll("#tree-svg .tree-edge.kind-summary").length;
       const relationsEl = document.getElementById("sheet-relations");
       const treeState = __xmindDemo.getTreeState();
+      const allNodes = [...document.querySelectorAll("#tree-svg .tree-node")];
+      const rootNode = allNodes.find((g) => g.getAttribute("data-kind") === "root");
+      const rootX = Number((rootNode.getAttribute("transform").match(/translate\\(([-\\d.]+)/) || [])[1]);
+      let leftCount = 0;
+      let rightCount = 0;
+      for (const g of allNodes) {
+        const x = Number((g.getAttribute("transform").match(/translate\\(([-\\d.]+)/) || [])[1]);
+        if (x < rootX - 1) leftCount += 1;
+        else if (x > rootX + 1) rightCount += 1;
+      }
       return {
         nodeCount: nodes.length,
         summaryNodes,
@@ -570,6 +645,11 @@ async function testBrowser(samples, screenshotPath) {
         afterSummary,
         afterRoot,
         treeState,
+        boundaryCount: document.querySelectorAll("#tree-svg .tree-boundary").length,
+        boundaryLabels: [...document.querySelectorAll("#tree-svg .tree-boundary-label")].map((t) => t.textContent),
+        relationCount: document.querySelectorAll("#tree-svg .tree-relation").length,
+        relationLabels: [...document.querySelectorAll("#tree-svg .tree-relation-label")].map((t) => t.textContent),
+        sideCounts: { left: leftCount, right: rightCount },
         svgSize: {
           width: Number(document.getElementById("tree-svg").getAttribute("width") || 0),
           height: Number(document.getElementById("tree-svg").getAttribute("height") || 0),
@@ -596,6 +676,170 @@ async function testBrowser(samples, screenshotPath) {
     assert.equal(relView.afterRoot.selected.length, 1);
     assert.equal(relView.treeState.selectedKey, relView.afterRoot.selected[0]);
     assert.ok(relView.svgSize.width > 200 && relView.svgSize.height > 40, `svg size ${JSON.stringify(relView.svgSize)}`);
+    assert.equal(relView.boundaryCount, 1, "relations sample draws one boundary box");
+    assert.ok(relView.boundaryLabels.some((label) => label.includes("Group A")), relView.boundaryLabels.join("|"));
+    assert.equal(relView.relationCount, 1, "relations sample draws one relationship arc");
+    assert.ok(relView.relationLabels.some((label) => label.includes("A to B")), relView.relationLabels.join("|"));
+    assert.equal(relView.treeState.boundaries, 1, "getTreeState().boundaries");
+    assert.equal(relView.treeState.relations, 1, "getTreeState().relations");
+    assert.deepEqual(relView.sideCounts, { left: 1, right: 4 }, `balanced sides: ${JSON.stringify(relView.sideCounts)}`);
+
+    // Mind-map workbench interactions: collapse / expand, search, zoom, and SVG export.
+    const workbenchView = await cdp.eval(`(() => {
+      document.querySelector('button[data-sample-id="relations"]').click();
+      const nodeByTitle = (title) => [...document.querySelectorAll("#tree-svg .tree-node")].find((g) => g.querySelector("text").textContent.trim() === title);
+      const toggleOf = (title) => nodeByTitle(title).querySelector(".tree-toggle");
+      const initial = {
+        nodes: document.querySelectorAll("#tree-svg .tree-node").length,
+        boundaries: __xmindDemo.getTreeState().boundaries,
+        relations: __xmindDemo.getTreeState().relations,
+        toggleCount: document.querySelectorAll("#tree-svg .tree-toggle").length,
+        selectedTitle: document.getElementById("topic-detail-title").textContent,
+      };
+      toggleOf("A").querySelector(".tree-toggle-sign").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const collapsed = {
+        nodes: document.querySelectorAll("#tree-svg .tree-node").length,
+        collapsedCount: __xmindDemo.getTreeState().collapsed,
+        boundaries: __xmindDemo.getTreeState().boundaries,
+        relations: __xmindDemo.getTreeState().relations,
+        aCollapsed: Boolean(document.querySelector("#tree-svg .tree-node.collapsed")),
+        selectedTitle: document.getElementById("topic-detail-title").textContent,
+      };
+      toggleOf("A").querySelector(".tree-toggle-bg").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const expanded = {
+        nodes: document.querySelectorAll("#tree-svg .tree-node").length,
+        collapsedCount: __xmindDemo.getTreeState().collapsed,
+        boundaries: __xmindDemo.getTreeState().boundaries,
+        relations: __xmindDemo.getTreeState().relations,
+        aCollapsed: Boolean(document.querySelector("#tree-svg .tree-node.collapsed")),
+      };
+      const search = document.getElementById("tree-search");
+      search.value = "summary";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      const searched = {
+        match: document.querySelectorAll("#tree-svg .tree-node.match").length,
+        dimmed: document.querySelectorAll("#tree-svg .tree-node.dimmed").length,
+        status: document.getElementById("search-status").textContent,
+        matches: __xmindDemo.getTreeState().matches,
+        query: __xmindDemo.getTreeState().searchQuery,
+      };
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      const cleared = {
+        match: document.querySelectorAll("#tree-svg .tree-node.match").length,
+        dimmed: document.querySelectorAll("#tree-svg .tree-node.dimmed").length,
+        status: document.getElementById("search-status").textContent,
+      };
+      const svg = document.getElementById("tree-svg");
+      const naturalW = Number(svg.getAttribute("width"));
+      const naturalH = Number(svg.getAttribute("height"));
+      const zoomInitial = {
+        label: document.getElementById("zoom-level").textContent,
+        styleW: svg.style.width,
+        zoom: __xmindDemo.getTreeState().zoom,
+        containerWidth: document.getElementById("result-tree").clientWidth,
+      };
+      document.getElementById("zoom-in").click();
+      const zoomedIn = {
+        label: document.getElementById("zoom-level").textContent,
+        styleW: svg.style.width,
+        styleH: svg.style.height,
+        attrW: Number(svg.getAttribute("width")),
+        zoom: __xmindDemo.getTreeState().zoom,
+      };
+      document.getElementById("zoom-out").click();
+      const zoomReset = {
+        label: document.getElementById("zoom-level").textContent,
+        styleW: svg.style.width,
+        zoom: __xmindDemo.getTreeState().zoom,
+      };
+      document.getElementById("zoom-out").click();
+      const zoomedOut = {
+        label: document.getElementById("zoom-level").textContent,
+        styleW: svg.style.width,
+        zoom: __xmindDemo.getTreeState().zoom,
+      };
+      document.getElementById("zoom-fit").click();
+      const fitted = {
+        label: document.getElementById("zoom-level").textContent,
+        styleW: svg.style.width,
+        zoom: __xmindDemo.getTreeState().zoom,
+      };
+      return { initial, collapsed, expanded, searched, cleared, naturalW, naturalH, zoomInitial, zoomedIn, zoomReset, zoomedOut, fitted };
+    })()`);
+    assert.equal(workbenchView.initial.nodes, 6, "relations baseline has 6 visible nodes");
+    assert.equal(workbenchView.initial.boundaries, 1);
+    assert.equal(workbenchView.initial.relations, 1);
+    assert.ok(workbenchView.initial.toggleCount >= 2, "root and A expose collapse toggles");
+    assert.equal(workbenchView.collapsed.nodes, 3, "collapsing A hides its three descendants");
+    assert.equal(workbenchView.collapsed.collapsedCount, 1);
+    assert.equal(workbenchView.collapsed.boundaries, 0, "boundary hidden while its children collapse");
+    assert.equal(workbenchView.collapsed.relations, 1, "relationship to B stays visible");
+    assert.equal(workbenchView.collapsed.aCollapsed, true);
+    assert.equal(workbenchView.collapsed.selectedTitle, "Root", "collapse keeps a visible selection");
+    assert.equal(workbenchView.expanded.nodes, 6, "expanding A restores descendants");
+    assert.equal(workbenchView.expanded.collapsedCount, 0);
+    assert.equal(workbenchView.expanded.boundaries, 1);
+    assert.equal(workbenchView.expanded.relations, 1);
+    assert.equal(workbenchView.expanded.aCollapsed, false);
+    assert.equal(workbenchView.searched.match, 1, "search highlights one summary node");
+    assert.equal(workbenchView.searched.dimmed, 5, "non-matching nodes dim");
+    assert.ok(workbenchView.searched.status.includes("1 个匹配"), workbenchView.searched.status);
+    assert.equal(workbenchView.searched.matches, 1);
+    assert.equal(workbenchView.searched.query, "summary");
+    assert.equal(workbenchView.cleared.match, 0);
+    assert.equal(workbenchView.cleared.dimmed, 0);
+    assert.ok(workbenchView.cleared.status.includes("6 个可见节点"), workbenchView.cleared.status);
+    const fitZoom = workbenchView.zoomInitial.zoom;
+    assert.ok(fitZoom <= 1 && fitZoom >= 0.25, `initial auto-fit zoom ${fitZoom}`);
+    assert.equal(workbenchView.zoomInitial.label, `${Math.round(fitZoom * 100)}%`, "initial zoom label reflects auto-fit");
+    assert.equal(workbenchView.zoomInitial.styleW, `${Math.round(workbenchView.naturalW * fitZoom)}px`);
+    assert.ok(
+      workbenchView.zoomInitial.containerWidth === 0 ||
+        parseInt(workbenchView.zoomInitial.styleW, 10) <= workbenchView.zoomInitial.containerWidth,
+      `auto-fit keeps map inside viewport: ${workbenchView.zoomInitial.styleW} vs ${workbenchView.zoomInitial.containerWidth}`,
+    );
+    const zoomInExpected = Math.min(2.5, Math.round(fitZoom * 1.2 * 100) / 100);
+    assert.equal(workbenchView.zoomedIn.label, `${Math.round(zoomInExpected * 100)}%`);
+    assert.equal(workbenchView.zoomedIn.attrW, workbenchView.naturalW, "zoom does not rewrite SVG width attribute");
+    assert.equal(workbenchView.zoomedIn.styleW, `${Math.round(workbenchView.naturalW * zoomInExpected)}px`);
+    assert.equal(workbenchView.zoomedIn.styleH, `${Math.round(workbenchView.naturalH * zoomInExpected)}px`);
+    assert.equal(workbenchView.zoomedIn.zoom, zoomInExpected);
+    const zoomOutExpected = Math.min(2.5, Math.max(0.25, Math.round((zoomInExpected / 1.2) * 100) / 100));
+    assert.equal(workbenchView.zoomReset.label, `${Math.round(zoomOutExpected * 100)}%`);
+    assert.equal(workbenchView.zoomReset.zoom, zoomOutExpected);
+    assert.equal(workbenchView.zoomReset.styleW, `${Math.round(workbenchView.naturalW * zoomOutExpected)}px`);
+    const zoomOut2Expected = Math.min(2.5, Math.max(0.25, Math.round((zoomOutExpected / 1.2) * 100) / 100));
+    assert.equal(workbenchView.zoomedOut.label, `${Math.round(zoomOut2Expected * 100)}%`);
+    assert.equal(workbenchView.zoomedOut.zoom, zoomOut2Expected);
+    assert.equal(workbenchView.zoomedOut.styleW, `${Math.round(workbenchView.naturalW * zoomOut2Expected)}px`);
+    assert.ok(parseInt(workbenchView.zoomedOut.styleW, 10) < workbenchView.naturalW, "zoom-out shrinks rendered width");
+    assert.equal(workbenchView.fitted.zoom, fitZoom, "fit button returns to auto-fit zoom");
+    assert.equal(workbenchView.fitted.label, workbenchView.zoomInitial.label);
+    assert.equal(workbenchView.fitted.styleW, workbenchView.zoomInitial.styleW);
+
+    // SVG download: serializes the current mind map with embedded stylesheet & background.
+    const svgExportStatus = await cdp.eval(`(() => {
+      document.getElementById("export-svg").click();
+      return document.getElementById("svg-export-status").textContent;
+    })()`);
+    assert.ok(svgExportStatus.includes("modern-relations-mindmap.svg"), svgExportStatus);
+    const svgMarkup = (await waitForDownload(downloadDir, "modern-relations-mindmap.svg")).toString("utf8");
+    assert.ok(svgMarkup.startsWith("<?xml"), "SVG export starts with XML declaration");
+    for (const token of [
+      'xmlns="http://www.w3.org/2000/svg"',
+      "<style",
+      "Group A",
+      "A to B",
+      "tree-relation-line",
+      "tree-boundary",
+      `width="${workbenchView.naturalW}"`,
+      'fill="#0d1117"',
+    ]) {
+      assert.ok(svgMarkup.includes(token), `SVG export missing ${token}`);
+    }
+    assert.ok(!svgMarkup.includes('<svg id="tree-svg"'), "exported SVG must not keep page-only id");
+    assert.ok(!/style="width:\s*\d/.test(svgMarkup), "exported SVG must not keep interactive zoom inline style");
 
     // Legacy: two sheet tabs, switching sheets re-renders the tree (7 -> 8 nodes) and relationship list.
     const legacyView = await cdp.eval(`(() => {
@@ -663,6 +907,56 @@ async function testBrowser(samples, screenshotPath) {
     assert.deepEqual(metadataView.labels, ["MVP", "Payments"]);
     assert.deepEqual(metadataView.markers, ["priority-1", "task-start"]);
     assert.equal(metadataView.href, "https://example.com/payments");
+
+    // Semantic Lint panel on the lint sample: structure PASS, lint FAIL with 3 errors + 2 warnings.
+    const lintView = await cdp.eval(`(() => {
+      document.querySelector('button[data-sample-id="lint"]').click();
+      const items = [...document.querySelectorAll("#lint-issues .lint-item")];
+      const api = __xmindDemo.getLintState();
+      return {
+        blockState: document.getElementById("lint-block").dataset.state,
+        panelState: document.getElementById("result-panel").dataset.state,
+        panelStatus: document.getElementById("result-status").textContent,
+        status: document.getElementById("lint-status").textContent,
+        statusClass: document.getElementById("lint-status").className,
+        issues: items.map((li) => ({ code: li.dataset.code, cls: li.className, text: li.textContent })),
+        errorItems: document.querySelectorAll("#lint-issues .lint-item.lint-error").length,
+        warningItems: document.querySelectorAll("#lint-issues .lint-item.lint-warning").length,
+        errors: api.errors,
+        warnings: api.warnings,
+        apiState: api.state,
+        exportDisabled: document.getElementById("export-current").disabled,
+        exportSvgDisabled: document.getElementById("export-svg").disabled,
+        treeNodes: document.querySelectorAll("#tree-svg .tree-node").length,
+        boundaries: __xmindDemo.getTreeState().boundaries,
+        relations: __xmindDemo.getTreeState().relations,
+        emptyTitleNode: [...document.querySelectorAll("#tree-svg .tree-node")].some((g) => g.querySelector("text").textContent.trim() === "（无标题）"),
+      };
+    })()`);
+    assert.equal(lintView.blockState, "fail", "lint panel state for lint sample");
+    assert.equal(lintView.panelState, "pass", "structure check still PASS when lint has errors");
+    assert.equal(lintView.panelStatus, "PASS");
+    assert.ok(lintView.status.includes("3 个 Error / 2 个 Warning"), lintView.status);
+    assert.ok(lintView.status.includes("5 条问题"), lintView.status);
+    assert.ok(lintView.statusClass.includes("lint-fail"), lintView.statusClass);
+    assert.equal(lintView.issues.length, 5);
+    assert.equal(lintView.errorItems, 3);
+    assert.equal(lintView.warningItems, 2);
+    assert.deepEqual(
+      lintView.issues.map((issue) => issue.code).sort(),
+      ["dangling-relationship", "duplicate-label", "duplicate-topic-id", "empty-title", "invalid-boundary-range"],
+    );
+    assert.ok(lintView.issues.filter((issue) => issue.cls.includes("lint-error")).every((issue) => issue.text.includes("[error]")));
+    assert.ok(lintView.issues.filter((issue) => issue.cls.includes("lint-warning")).every((issue) => issue.text.includes("[warning]")));
+    assert.equal(lintView.errors, 3);
+    assert.equal(lintView.warnings, 2);
+    assert.equal(lintView.apiState, "fail");
+    assert.equal(lintView.exportDisabled, false, "lint errors do not block .xmind export");
+    assert.equal(lintView.exportSvgDisabled, false);
+    assert.equal(lintView.treeNodes, 6);
+    assert.equal(lintView.boundaries, 0, "invalid boundary range is skipped by renderer");
+    assert.equal(lintView.relations, 1, "dangling relationship is skipped, valid one rendered");
+    assert.equal(lintView.emptyTitleNode, true, "empty title renders placeholder text");
 
     // Leave a good-looking pass state on screen for the upload test: metadata.xmind file input.
     const metaBytes = fs.readFileSync(path.join(ROOT, "fixtures/modern/metadata.xmind"));
@@ -773,8 +1067,31 @@ async function testBrowser(samples, screenshotPath) {
     assert.ok(invalidView.status.includes("sheet heading"), invalidView.status);
     assert.ok(!invalidView.status.includes("src/"), invalidView.status);
     assert.ok(invalidView.cls.includes("fail-text"), invalidView.cls);
+
+    // Browser download e2e #3: realapp export keeps Thumbnails/thumbnail.png resource member.
+    const realStatus = await cdp.eval(`(() => {
+      document.querySelector('button[data-sample-id="realapp"]').click();
+      document.getElementById("export-current").click();
+      return document.getElementById("export-status").textContent;
+    })()`);
+    assert.ok(realStatus.includes("real-app-fixture-export.xmind"), realStatus);
+    const realBytes = await waitForDownload(downloadDir, "real-app-fixture-export.xmind");
+    assertZipMagic(realBytes, "downloaded real-app-fixture-export.xmind");
+    const realReport = callWasm(wasmEx, new Uint8Array(realBytes)).report;
+    assert.equal(realReport.ok, true);
+    assert.equal(realReport.format, "content.json");
+    assert.equal(realReport.digest, DIGEST_REALAPP, "realapp export keeps normalized digest");
+    assert.equal(realReport.members, 4, "realapp export has 3 core members + thumbnail");
+    const realRawZip = Buffer.from(realBytes).toString("latin1");
+    assert.ok(realRawZip.includes("Thumbnails/thumbnail.png"), "downloaded realapp export keeps thumbnail member");
+    assert.ok(!realRawZip.includes("content.xml"), "downloaded realapp export drops legacy content.xml placeholder");
+
     const downloadedFiles = fs.readdirSync(downloadDir).sort();
-    assert.deepEqual(downloadedFiles, ["minimal-edited.xmind", "minimal-export.xmind"], `unexpected downloads: ${downloadedFiles.join(", ")}`);
+    assert.deepEqual(
+      downloadedFiles,
+      ["minimal-edited.xmind", "minimal-export.xmind", "modern-relations-mindmap.svg", "real-app-fixture-export.xmind"],
+      `unexpected downloads: ${downloadedFiles.join(", ")}`,
+    );
 
     // Leave a representative state on screen for the screenshot: relations sample with node A selected.
     await cdp.eval(`(() => {
@@ -798,11 +1115,44 @@ async function testBrowser(samples, screenshotPath) {
       console.log(`screenshot saved: ${screenshotPath}`);
     }
 
+    // Narrow-viewport pass: page must not overflow horizontally, toolbar wraps,
+    // node detail stacks to one column, and "适应" still fits the map to the viewport.
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    const mobileView = await cdp.eval(`(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      document.getElementById("zoom-fit").click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const svg = document.getElementById("tree-svg");
+      const detail = document.getElementById("topic-detail-body");
+      return {
+        innerWidth: window.innerWidth,
+        bodyScrollWidth: document.documentElement.scrollWidth,
+        treeWrapWidth: document.getElementById("result-tree").clientWidth,
+        styleW: svg.style.width,
+        zoom: __xmindDemo.getTreeState().zoom,
+        detailColumns: getComputedStyle(detail).gridTemplateColumns.trim().split(/\s+/).length,
+        toolbarHeight: Math.round(document.querySelector(".tree-toolbar").getBoundingClientRect().height),
+      };
+    })()`);
+    assert.ok(mobileView.bodyScrollWidth <= mobileView.innerWidth + 1, `mobile horizontal overflow: ${JSON.stringify(mobileView)}`);
+    assert.equal(mobileView.detailColumns, 1, "mobile detail panel collapses to one column");
+    assert.ok(mobileView.toolbarHeight > 44, `mobile toolbar wraps: ${JSON.stringify(mobileView)}`);
+    assert.ok(mobileView.zoom >= 0.25 && mobileView.zoom <= 1, `mobile fit zoom: ${mobileView.zoom}`);
+    assert.ok(
+      parseInt(mobileView.styleW, 10) <= mobileView.treeWrapWidth + 1,
+      `mobile fit width ${mobileView.styleW} vs wrap ${mobileView.treeWrapWidth}`,
+    );
+
     assert.deepEqual(cdp.exceptions, [], `uncaught page exceptions: ${cdp.exceptions.join("; ")}`);
     const external = requests.filter((u) => u.startsWith("http://") || u.startsWith("//"));
     assert.deepEqual(external, [], "page must not fetch external URLs");
     console.log(
-      `browser-e2e: PASS (${samples.length} buttons + SVG tree/detail/sheet tabs + file input upload + drag-drop + 2 downloads + zero exceptions)`,
+      `browser-e2e: PASS (${samples.length} buttons + mind-map workbench/lint panel + file input upload + drag-drop + 4 downloads + zero exceptions)`,
     );
   } finally {
     if (cdp) cdp.close();

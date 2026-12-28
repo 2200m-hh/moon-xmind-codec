@@ -283,14 +283,85 @@ fn add_zip_text_member(
 }
 
 ///|
-/// Encode a `Document` as a complete, standard `.xmind` ZIP package in memory.
-///
-/// The package contains DEFLATE-compressed `content.json`, `metadata.json` and
-/// `manifest.json` with fixed DOS timestamps and canonical `content.json` bytes,
-/// so encoding the same `Document` twice produces byte-identical output on every
-/// backend (native, js, wasm and wasm-gc). Works in memory only and never touches
-/// the filesystem, so browser/WebAssembly callers can use it directly.
-pub fn to_xmind_bytes(document : Document) -> Bytes raise {
+/// True for non-core package members that carry binary resources and can be
+/// carried through a modern re-pack: XMind stores pasted images / attachments
+/// under `resources/` and previews under `Thumbnails/` (legacy packages use
+/// `attachments/`). Stale core files (`content.xml`, `metadata.json`, ...) and
+/// `Revisions/` snapshots are intentionally never preserved.
+fn is_preservable_asset_name(name : String) -> Bool {
+  name.has_prefix("resources/") ||
+  name.has_prefix("Thumbnails/") ||
+  name.has_prefix("attachments/")
+}
+
+///|
+/// Read binary resource members from an already validated package. Unreadable
+/// or oversized optional assets are skipped instead of failing the logical
+/// conversion; the core archive checks still gate the input package itself.
+fn collect_preserved_assets(bytes : Bytes) -> Array[(String, Bytes)] {
+  let assets : Array[(String, Bytes)] = []
+  let archive = @zip.Archive::of_bytes(bytes) catch { _ => return assets }
+  for entry in archive.to_array() {
+    let name = entry.path().to_string()
+    if is_preservable_asset_name(name) {
+      match entry.kind() {
+        @member.File(file) => {
+          let data : Bytes? = try read_member_bytes(file, name) catch {
+            _ => None
+          } noraise {
+            value => Some(value)
+          }
+          match data {
+            Some(value) => assets.push((name, value))
+            None => ()
+          }
+        }
+        @member.Dir => ()
+      }
+    }
+  }
+  assets
+}
+
+///|
+fn add_zip_bytes_member(
+  archive : @zip.Archive,
+  name : String,
+  data : Bytes,
+) -> Unit raise {
+  if data.length() > max_single_uncompressed {
+    fail(
+      "member \{name} expands to \{data.length()} bytes, exceeding limit \{max_single_uncompressed}",
+    )
+  }
+  let file = make_deflate_member_file(data)
+  archive.add(@member.Member::make(@fpath.Fpath(name), @member.File(file)))
+}
+
+///|
+fn build_manifest_json(assets : Array[(String, Bytes)]) -> String raise {
+  let entries : Map[String, @json.Json] = Map([])
+  let empty : @json.Json = @json.Json::object(Map([]))
+  entries.set("content.json", empty)
+  entries.set("metadata.json", empty)
+  entries.set("manifest.json", empty)
+  for i = 0; i < assets.length(); i = i + 1 {
+    entries.set(assets[i].0, empty)
+  }
+  let manifest = @json.Json::object(
+    Map([("file-entries", @json.Json::object(entries))]),
+  )
+  canonical_json(manifest)
+}
+
+///|
+/// Shared package encoder. Core files are always freshly emitted; preserved
+/// resource members are appended as deterministic DEFLATE entries and listed
+/// in `manifest.json` `file-entries`.
+fn write_xmind_package(
+  document : Document,
+  assets : Array[(String, Bytes)],
+) -> Bytes raise {
   if document.sheets().length() == 0 {
     fail("cannot write an .xmind document with no sheets")
   }
@@ -304,10 +375,23 @@ pub fn to_xmind_bytes(document : Document) -> Bytes raise {
     "metadata.json",
     "{\"creator\":{\"name\":\"moon-xmind-codec\",\"version\":\"\{version()}\"},\"dataStructureVersion\":\"3\"}",
   )
-  add_zip_text_member(
-    archive, "manifest.json", "{\"file-entries\":{\"content.json\":{},\"metadata.json\":{},\"manifest.json\":{}}}",
-  )
+  add_zip_text_member(archive, "manifest.json", build_manifest_json(assets))
+  for i = 0; i < assets.length(); i = i + 1 {
+    add_zip_bytes_member(archive, assets[i].0, assets[i].1)
+  }
   archive.to_bytes()
+}
+
+///|
+/// Encode a `Document` as a complete, standard `.xmind` ZIP package in memory.
+///
+/// The package contains DEFLATE-compressed `content.json`, `metadata.json` and
+/// `manifest.json` with fixed DOS timestamps and canonical `content.json` bytes,
+/// so encoding the same `Document` twice produces byte-identical output on every
+/// backend (native, js, wasm and wasm-gc). Works in memory only and never touches
+/// the filesystem, so browser/WebAssembly callers can use it directly.
+pub fn to_xmind_bytes(document : Document) -> Bytes raise {
+  write_xmind_package(document, [])
 }
 
 ///|
@@ -337,11 +421,22 @@ pub fn markdown_to_xmind_bytes(markdown : String) -> Result[Bytes, String] {
 /// Convert any readable `.xmind` package (modern `content.json` or legacy
 /// `content.xml`) into a freshly written modern `content.json` `.xmind` package.
 /// Legacy XML structure is projected into the unified tree first; unknown
-/// fields present in modern `content.json` are preserved through `raw`.
+/// fields present in modern `content.json` are preserved through `raw`, and
+/// binary resource members (`resources/`, `Thumbnails/`, `attachments/`) from
+/// the original package are carried through and listed in `manifest.json`.
 pub fn convert_xmind_bytes(bytes : Bytes) -> Result[Bytes, String] {
   match load_document(bytes) {
     Err(message) => Err(message)
-    Ok(document) => document_to_xmind_bytes(document)
+    Ok(document) => {
+      let assets = collect_preserved_assets(bytes)
+      let out = write_xmind_package(document, assets) catch {
+        error =>
+          return Err(
+            "write .xmind failed: " + clean_report_error(error.to_string()),
+          )
+      }
+      Ok(out)
+    }
   }
 }
 
@@ -349,6 +444,25 @@ pub fn convert_xmind_bytes(bytes : Bytes) -> Result[Bytes, String] {
 /// Method form of `to_xmind_bytes`: encode this document as a modern `.xmind`.
 pub fn Document::to_xmind_bytes(self : Document) -> Bytes raise {
   to_xmind_bytes(self)
+}
+
+///|
+/// Encode this document as a modern `.xmind` while carrying over binary
+/// resource members (`resources/`, `Thumbnails/`, `attachments/`) from the
+/// `original` package bytes. Used when a parsed document was edited and should
+/// keep its images/thumbnail. Returns a readable `Err` on write failure.
+pub fn Document::to_xmind_bytes_preserving(
+  self : Document,
+  original : Bytes,
+) -> Result[Bytes, String] {
+  let assets = collect_preserved_assets(original)
+  let out = write_xmind_package(self, assets) catch {
+    error =>
+      return Err(
+        "write .xmind failed: " + clean_report_error(error.to_string()),
+      )
+  }
+  Ok(out)
 }
 
 ///|

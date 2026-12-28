@@ -221,6 +221,14 @@ pub fn report_json(bytes : Bytes) -> String {
   let mut markdown = ""
   let losses : Array[@json.Json] = []
   let mut tree : Array[@json.Json] = []
+  let mut lint_value = @json.Json::object(
+    Map([
+      ("ok", @json.to_json(false)),
+      ("errors", @json.to_json(0)),
+      ("warnings", @json.to_json(0)),
+      ("issues", @json.Json::array([])),
+    ]),
+  )
 
   match report_load_info(bytes) {
     Ok(info) => {
@@ -246,6 +254,7 @@ pub fn report_json(bytes : Bytes) -> String {
         @json.Array(items) => tree = items
         _ => ()
       }
+      lint_value = lint_document(document).to_json()
     }
     Err(_) => ()
   }
@@ -260,5 +269,6 @@ pub fn report_json(bytes : Bytes) -> String {
   fields["markdown"] = @json.to_json(markdown)
   fields["losses"] = @json.Json::array(losses)
   fields["tree"] = @json.Json::array(tree)
+  fields["lint"] = lint_value
   @json.Json::object(fields).stringify()
 }

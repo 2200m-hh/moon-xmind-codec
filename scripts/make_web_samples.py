@@ -60,6 +60,18 @@ SAMPLES = [
         "展示节点详情：notes、labels、markers、href",
     ),
     (
+        "lint",
+        "语义 Lint 问题示例",
+        "fixtures/generated/modern-lint-issues.xmind",
+        "重复 id / 悬空关系 / 越界 boundary / 空标题",
+    ),
+    (
+        "realapp",
+        "真实 XMind 应用包",
+        "fixtures/modern/real-app-fixture.xmind",
+        "含 Thumbnails 资源与主题/样式字段，写回保留缩略图",
+    ),
+    (
         "traversal",
         "路径逃逸攻击包",
         "fixtures/invalid/traversal.xmind",

@@ -80,6 +80,7 @@ def main() -> int:
         p = run_cli(["export", "fixtures/legacy/demo.xmind", str(legacy_out)])
         expect(p.returncode == 0, f"legacy export failed: {p.stdout}\n{p.stderr}")
         expect(p.stdout.startswith("export: PASS format=content.json "), p.stdout)
+        expect("members=3 " in p.stdout, p.stdout)
         expect("sheets=2 topics=15 " in p.stdout, p.stdout)
         info = expect_zip_valid(legacy_out, 2)
         expect(info["sheet_count"] == 2, "legacy sheets")
@@ -246,7 +247,67 @@ def main() -> int:
         )
         expect("src/" not in r_bomb.stdout and "FAILED: " not in r_bomb.stdout, r_bomb.stdout)
 
-    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, python zipfile)")
+        # 7. Resource members (Thumbnails/, resources/, attachments/) survive
+        #    conversion byte-for-byte and are listed in manifest.json.
+        asset_src = ROOT / "fixtures/modern/real-app-fixture.xmind"
+        asset_out = tmp / "real-assets.xmind"
+        p = run_cli(["export", str(asset_src), str(asset_out)])
+        expect(p.returncode == 0, p.stdout + p.stderr)
+        expect(p.stdout.startswith("export: PASS format=content.json "), p.stdout)
+        expect("members=4 " in p.stdout, p.stdout)
+        with zipfile.ZipFile(asset_src) as zsrc, zipfile.ZipFile(asset_out) as zout:
+            expect(zout.testzip() is None, "asset export zip CRC failed")
+            names = sorted(zout.namelist())
+            expect(
+                names == ["Thumbnails/thumbnail.png", "content.json", "manifest.json", "metadata.json"],
+                f"asset export members: {names}",
+            )
+            expect(
+                zout.read("Thumbnails/thumbnail.png") == zsrc.read("Thumbnails/thumbnail.png"),
+                "thumbnail bytes changed during export",
+            )
+            manifest = json.loads(zout.read("manifest.json").decode("utf-8"))
+            expect(
+                "Thumbnails/thumbnail.png" in manifest.get("file-entries", {}),
+                "manifest must list preserved resource member",
+            )
+            src_content = json.loads(zsrc.read("content.json").decode("utf-8"))
+            out_content = json.loads(zout.read("content.json").decode("utf-8"))
+            expect(
+                src_content[0]["rootTopic"]["title"] == out_content[0]["rootTopic"]["title"],
+                "content changed during asset export",
+            )
+        asset_out2 = tmp / "real-assets-2.xmind"
+        p = run_cli(["export", str(asset_out), str(asset_out2)])
+        expect(p.returncode == 0, p.stdout)
+        expect(asset_out.read_bytes() == asset_out2.read_bytes(), "asset re-export not byte-identical")
+
+        # 8. Semantic linter: clean PASS output and FAIL exit code with stable code.
+        p_lint = run_cli(["lint", "fixtures/generated/modern-relations.xmind"])
+        expect(p_lint.returncode == 0, p_lint.stdout + p_lint.stderr)
+        expect(p_lint.stdout.strip() == "lint: PASS sheets=1 errors=0 warnings=0", p_lint.stdout)
+        bad_lint = tmp / "lint-bad.xmind"
+        with zipfile.ZipFile(bad_lint, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(
+                "content.json",
+                json.dumps(
+                    [{
+                        "id": "s1",
+                        "title": "Sheet",
+                        "rootTopic": {"id": "root", "title": "Root"},
+                        "relationships": [{"id": "r1", "end1Id": "root", "end2Id": "ghost", "title": "bad"}],
+                    }]
+                ),
+            )
+        p_lint = run_cli(["lint", str(bad_lint)])
+        expect(p_lint.returncode == 1, f"lint expected exit 1, got {p_lint.returncode}: {p_lint.stdout}")
+        expect(p_lint.stderr == "", f"lint wrote stderr: {p_lint.stderr!r}")
+        expect(p_lint.stdout.startswith("lint: FAIL sheets=1 errors=1 warnings=0"), p_lint.stdout)
+        expect("error[dangling-relationship]" in p_lint.stdout, p_lint.stdout)
+        expect("r1" in p_lint.stdout and "ghost" in p_lint.stdout, p_lint.stdout)
+        expect("src/" not in p_lint.stdout and "FAILED:" not in p_lint.stdout, p_lint.stdout)
+
+    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, asset preservation, semantic lint, python zipfile)")
     return 0
 
 

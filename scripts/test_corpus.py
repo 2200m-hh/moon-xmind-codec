@@ -94,6 +94,17 @@ def main() -> int:
                     f"{slug}: unexpected check output: {p_check.stdout!r}",
                 )
 
+                p_lint = run_cli(["lint", str(src)])
+                expect(
+                    p_lint.returncode == 0,
+                    f"{slug}: lint failed (rc={p_lint.returncode}): {p_lint.stdout}\n{p_lint.stderr}",
+                )
+                expect(
+                    p_lint.stdout.startswith("lint: PASS "),
+                    f"{slug}: unexpected lint output: {p_lint.stdout!r}",
+                )
+                expect(p_lint.stderr == "", f"{slug}: lint wrote stderr: {p_lint.stderr!r}")
+
                 out1 = tmp / f"{slug}-1.xmind"
                 p_export = run_cli(["export", str(src), str(out1)])
                 expect(
@@ -107,14 +118,32 @@ def main() -> int:
                 )
 
                 # Independent validation with Python's stdlib zipfile + zlib.
+                with zipfile.ZipFile(src) as zsrc:
+                    src_assets = sorted(
+                        info.filename
+                        for info in zsrc.infolist()
+                        if not info.is_dir()
+                        and info.filename.startswith(("resources/", "Thumbnails/", "attachments/"))
+                    )
+                    src_asset_bytes = {name: zsrc.read(name) for name in src_assets}
                 with zipfile.ZipFile(out1) as zf:
                     bad = zf.testzip()
                     expect(bad is None, f"{slug}: Python zipfile CRC failure in member {bad}")
                     names = sorted(zf.namelist())
+                    expected_names = sorted(["content.json", "manifest.json", "metadata.json", *src_assets])
                     expect(
-                        names == ["content.json", "manifest.json", "metadata.json"],
-                        f"{slug}: unexpected members {names}",
+                        names == expected_names,
+                        f"{slug}: unexpected members {names}; expected {expected_names}",
                     )
+                    manifest_out = json.loads(zf.read("manifest.json").decode("utf-8"))
+                    entries_out = manifest_out.get("file-entries", {})
+                    for name in ["content.json", "metadata.json", "manifest.json", *src_assets]:
+                        expect(name in entries_out, f"{slug}: manifest missing {name}")
+                    for name in src_assets:
+                        expect(
+                            zf.read(name) == src_asset_bytes[name],
+                            f"{slug}: preserved asset bytes changed for {name}",
+                        )
                     content_data = zf.read("content.json")
                     content = json.loads(content_data.decode("utf-8"))
                     expect(

@@ -336,3 +336,44 @@ test "immutability of builder helpers leaves original unchanged" {
   assert_eq(extended.title(), "base2")
   assert_eq(extended.children().length(), 1)
 }
+
+///|
+test "resource members survive conversion and preserving edits" {
+  let original = @fs.read_file_to_bytes(
+    "fixtures/modern/real-app-fixture.xmind",
+  )
+  let original_info = @moon-xmind-codec.load_bytes(original)
+  assert_eq(original_info.member_count(), 6)
+  let converted = write_unwrap_bytes(
+    @moon-xmind-codec.convert_xmind_bytes(original),
+  )
+  let converted_info = @moon-xmind-codec.load_bytes(converted)
+  assert_eq(converted_info.format().name(), "content.json")
+  // 3 core members + preserved Thumbnails/thumbnail.png (directory entry skipped).
+  assert_eq(converted_info.member_count(), 4)
+  match @moon-xmind-codec.check_bytes(converted) {
+    Ok(message) =>
+      assert_true(message.has_prefix("check: PASS format=content.json "))
+    Err(message) => fail("converted package should pass check: " + message)
+  }
+  let doc = write_fixture_doc("fixtures/modern/real-app-fixture.xmind")
+  let reloaded = write_unwrap_doc(@moon-xmind-codec.load_document(converted))
+  assert_eq(@moon-xmind-codec.diff_documents(doc, reloaded).count(), 0)
+  // Re-converting the converted package is a byte-level fixed point.
+  let converted2 = write_unwrap_bytes(
+    @moon-xmind-codec.convert_xmind_bytes(converted),
+  )
+  assert_same_bytes(converted, converted2)
+  // Editing a parsed document while preserving original assets gives the same bytes.
+  let preserving = write_unwrap_bytes(doc.to_xmind_bytes_preserving(original))
+  assert_same_bytes(converted, preserving)
+  // The plain document writer still emits exactly the three core members.
+  let plain = @moon-xmind-codec.to_xmind_bytes(doc)
+  assert_eq(@moon-xmind-codec.load_bytes(plain).member_count(), 3)
+  // Packages without assets keep exactly three members.
+  let minimal = @fs.read_file_to_bytes("fixtures/modern/minimal.xmind")
+  let minimal_out = write_unwrap_bytes(
+    @moon-xmind-codec.convert_xmind_bytes(minimal),
+  )
+  assert_eq(@moon-xmind-codec.load_bytes(minimal_out).member_count(), 3)
+}

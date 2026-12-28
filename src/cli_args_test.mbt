@@ -62,3 +62,14 @@ test "export needs two operands and resolves paths" {
   assert_eq(@moon-xmind-codec.operand_at(full, fi, 1), "in.md")
   assert_eq(@moon-xmind-codec.operand_at(full, fi, 2), "out.xmind")
 }
+
+///|
+test "lint needs one operand" {
+  let full = ["node", "cmd.js", "lint", "a.xmind"]
+  let i = @moon-xmind-codec.command_index(full)
+  assert_eq(i, 2)
+  assert_eq(@moon-xmind-codec.is_command("lint"), true)
+  assert_eq(@moon-xmind-codec.has_operands(full, i, "lint"), true)
+  assert_eq(@moon-xmind-codec.operand_at(full, i, 1), "a.xmind")
+  assert_eq(@moon-xmind-codec.has_operands(["lint"], 0, "lint"), false)
+}

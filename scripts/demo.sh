@@ -50,3 +50,13 @@ DEMO_TMP="$(mktemp -d "${TMPDIR:-/tmp}/xmind-demo-export.XXXXXX")"
 trap 'rm -rf "$DEMO_TMP"' EXIT
 $RUN export fixtures/legacy/demo.xmind "$DEMO_TMP/converted.xmind"
 $RUN check "$DEMO_TMP/converted.xmind"
+
+echo
+echo "== 8. semantic lint finds broken ids / ranges / relationships (expected non-zero exit) =="
+$RUN lint fixtures/generated/modern-lint-issues.xmind
+echo "exit=$?"
+
+echo
+echo "== 8b. clean document passes lint =="
+$RUN lint fixtures/generated/modern-relations.xmind
+echo "exit=$?"

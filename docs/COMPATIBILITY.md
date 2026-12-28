@@ -7,10 +7,11 @@
 
 | 样本 | 来源/性质 | 格式 | `check` | `export`（写回） | `markdown` | `fingerprint` | 已验证字段 |
 |---|---|---|---|---|---|---|---|
-| `modern/real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS（1 sheet / 6 topic / depth 2） | PASS（1 sheet / 6 topic，逻辑内容不变） | PASS | PASS | 根主题、5 个子主题、sheet 标题、未知字段保留 |
+| `modern/real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS（1 sheet / 6 topic / depth 2） | PASS（1 sheet / 6 topic，4 成员：3 核心 + `Thumbnails/thumbnail.png`；剔除占位 `content.xml`） | PASS | PASS | 根主题、5 个子主题、sheet 标题、未知字段保留、缩略图资源保留 |
 | `modern/metadata.xmind` | 同上 | `content.json` | PASS（1 sheet / 3 topic） | PASS（3 topic，指纹不变） | PASS | PASS | notes、labels、markers、href、image 字段（raw 保留） |
 | `modern/multiple-sheets.xmind` | 同上 | `content.json`（2 sheet） | PASS | PASS（2 sheet） | PASS | PASS | 多 sheet、sheet 标题 |
-| `generated/modern-relations.xmind` | 本项目手写合成 | `content.json` | PASS（1 sheet / 6 topic / 1 relationship） | PASS（1 sheet / 6 topic，指纹不变） | PASS（有 `# LOSS: summary child topics...`） | PASS | relationships、boundaries、summaries、summary children |
+| `generated/modern-relations.xmind` | 本项目手写合成 | `content.json` | PASS（1 sheet / 6 topic / 1 relationship）；`lint` PASS 0E/0W | PASS（1 sheet / 6 topic，指纹不变） | PASS（有 `# LOSS: summary child topics...`） | PASS | relationships、boundaries、summaries、summary children |
+| `generated/modern-lint-issues.xmind` | 本项目手写合成：重复标签、重复主题 id、越界边界、空标题、悬空关系 | `content.json` | PASS（1 sheet / 6 topic / 2 relationship）；`lint` **FAIL 3E/2W/5 条** | PASS（结构合法即可写回） | PASS（空标题占位，关系仅保留有效项） | PASS | Lint 规则 `duplicate-label` / `invalid-boundary-range` / `duplicate-topic-id` / `empty-title` / `dangling-relationship` |
 | `legacy/demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS（2 sheet / 15 topic / depth 4 / 1 relationship） | PASS（转为现代 `content.json`，2 sheet / 15 topic / 1 relationship） | PASS | PASS（JSON 投影规范化指纹） | sheet、topic、attached/detached、labels、notes、markers、relationships |
 | `generated/minimal-*.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS（指纹不变） | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
 | `generated/minimal-diff.xmind` | 由 `minimal.xmind` 修改：删 Payment、加 Refund/Q3、加 note/relationship | `content.json` | PASS | PASS | PASS | PASS | `diff` 输出 5 处变化 |
@@ -23,7 +24,7 @@
 
 | 类别 | 数量 | 字节数 | 验证内容 |
 |---|---:|---:|---|
-| 现代 `content.json` | 8 | 489,632 | `check` PASS → `export` → Python `zipfile` 校验成员/CRC/解压 → 与原始 `content.json` 逻辑 `diff: identical` → 二次导出字节一致 |
+| 现代 `content.json` | 8 | 489,632 | `check` PASS → `lint` → `export` → Python `zipfile` 校验成员/CRC/解压与源资源成员保留 → 与原始 `content.json` 逻辑 `diff: identical` → 二次导出字节一致 |
 | 旧版 `content.xml` | 10 | 593,914 | 同上；旧版先统一投影再写回现代包，`diff: identical` |
 | 恶意包（`xmind-cli-malformed`，18 B） | 1 | 18 | `check` 与 `export` 均返回退出码 1、干净 `error: ` 前缀、不产生半成品输出 |
 | 合计 | 19 | 1,083,564 | SHA-256 全部校验通过；18 个有效样本往返零差异 |
@@ -42,21 +43,23 @@
 - **解压安全**：使用 core `compress/flate` 带输出预算的 `inflate_exact`，超过 16 MiB 在流式解码过程中中止（不先完整膨胀）；损坏的 Huffman/Deflate 流返回可读错误而不是 panic；随后校验 CRC-32。
 - **主题嵌套**：现代 JSON、旧版 XML 与 Markdown 导入共用 512 层上限；超限返回错误，不进入递归转换。
 - **Markdown 导出/导入**：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出只对真正未表示的键/节点打印 `# LOSS:`（根级 detached 由 `## Detached` 表示，不误报）。
-- **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 成员固定为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。
+- **语义 Linter**：`lint_document` / `lint_bytes` / `lint_json` 与 CLI `lint`；Error 规则为 `duplicate-sheet-id` / `duplicate-topic-id` / `duplicate-relationship-id` / `dangling-relationship` / `dangling-summary-topic` / `invalid-boundary-range` / `invalid-summary-range`，Warning 规则为 `empty-title` / `duplicate-label`；`is_clean()` 只看 Error；报告含 sheet、topicId、path 与可读 message。
+- **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 核心成员为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。
+- **资源保留写回**：`convert_xmind_bytes` 与 `Document::to_xmind_bytes_preserving(original)` 从原包保留 `resources/`、`Thumbnails/`、`attachments/` 二进制资源成员（坏资产跳过），并以固定时间戳 DEFLATE 写入，同时登记在 `manifest.json` 的 `file-entries`；`to_xmind_bytes` 只写 3 个核心成员。
 - **不可变 Builder**：`new_topic` / `with_*` / `add_child` / `add_detached` / `add_summary_child` / `add_boundary` / `add_summary` / `new_sheet` / `Sheet::add_relationship` / `new_document`，不修改原值并同步 `raw`。
 - **`diff`**：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
-- **`report_json`**：返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `tree`（每画布 `id`、`title`、`root`、`relationships`；主题树含 `id/title/notes?/labels?/markers?/href?/boundaries?/summaries?/children/detached?/summaryChildren?`）。
-- **浏览器演示**：`wasm-gc` 零外部 import，11 个导出（读入/分析/报告 + 当前文档导出 + Markdown 导出 + 导出/错误字节读取）；SVG 主题树、节点详情、画布切换、关系列表、浏览器内 `.xmind` 下载。
+- **`report_json`**：返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `lint` / `tree`（`lint` 结构 `{ok,errors,warnings,issues:[...]}`，坏包为 `{ok:false,error}`；`tree` 每画布 `id`、`title`、`root`、`relationships`；主题树含 `id/title/notes?/labels?/markers?/href?/boundaries?/summaries?/children/detached?/summaryChildren?`）。
+- **浏览器演示**：`wasm-gc` 零外部 import，11 个导出（读入/分析/报告 + 当前文档导出 + Markdown 导出 + 导出/错误字节读取）；均衡思维导图工作台（左右分支、折叠/展开、搜索高亮、缩放/适应、边界框、关系弧线/标签）、Lint 面板、节点详情、画布切换、关系列表、浏览器内 `.xmind`（保留资源）与独立 SVG 下载。
 
 ### 未支持 / 未验证
 
-- **写回资源成员**：输出只含 `content.json` / `metadata.json` / `manifest.json` 三个成员；原包的缩略图、图片资源本体（`xap:resources/...`）、旧版 `styles.xml` / `comments.xml` 不复制——`raw` 里的 `image` 等引用字段会保留，但资源本体缺失。
+- **写回资源成员**：`to_xmind_bytes` / `markdown_to_xmind_bytes` 只输出 `content.json` / `metadata.json` / `manifest.json` 三个核心成员；需要保留图片与缩略图时用 `convert_xmind_bytes` 或 `Document::to_xmind_bytes_preserving(original)`。两者只保留 `resources/`、`Thumbnails/`、`attachments/` 下的文件成员，坏资产跳过；旧版 `styles.xml` / `comments.xml` / `Revisions/` 快照与占位旧 `content.xml` 仍不保留。
 - **旧版格式升级的指纹变化**：`content.xml` 投影写回为现代 `content.json` 时结构发生格式升级，规范化指纹随之改变；`diff_documents` 比较逻辑内容为 0 差异，但指纹不跨格式相同。
 - Markdown 对 summary child topics、嵌套 detached topics、未知字段的完整往返：导出以 `# LOSS:` 披露。
 - 数字渲染统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
 - 重复成员名不给出中央目录字节偏移（报错会列出重复的名称）。
 - ZIP64、加密 ZIP、系统性非 UTF-8 文件名、超大文件（> 64 MiB 解压）未覆盖；伪造头部/损坏 Deflate 已通过定向用例与 300 例破坏性 fuzz 验证（0 崩溃、0 源码位置泄露）。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含写回/Builder/CLI `export`/主题树导出能力。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含 `0.2.0` 的语义 Linter、资源保留写回与均衡思维导图工作台能力。
 
 ## 4. 复现命令
 
@@ -74,8 +77,9 @@ bash scripts/test-web.sh
 
 ```text
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
-export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+export: PASS format=content.json bytes=1159 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
 check: FAIL unsafe member ../evil.txt: parent-directory segment
+lint: FAIL sheets=1 errors=3 warnings=2
 corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)
 ```
 

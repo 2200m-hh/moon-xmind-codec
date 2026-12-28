@@ -21,6 +21,7 @@ INVALID = ROOT / "fixtures" / "invalid"
 def _write_member(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
     info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
     info.compress_type = archive.compression
+    info.create_system = 0  # deterministic across Linux/macOS/Windows
     info.external_attr = 0o644 << 16
     archive.writestr(info, data)
 
@@ -252,6 +253,42 @@ def main() -> None:
     changed = json.loads(json.dumps(duplicate_relations))
     changed[0]["relationships"][1]["title"] = "second changed"
     _write("duplicate-rel-right.xmind", _dump(changed))
+
+    lint_doc = [
+        {
+            "id": "sheet-lint",
+            "title": "Lint Demo",
+            "rootTopic": {
+                "id": "root",
+                "title": "质量检查",
+                "labels": ["demo", "demo"],
+                "children": {
+                    "attached": [
+                        {
+                            "id": "plan",
+                            "title": "计划",
+                            "boundaries": [
+                                {"id": "b-range", "title": "Plan group", "range": "(0,3)"}
+                            ],
+                            "children": {
+                                "attached": [
+                                    {"id": "p1", "title": "调研"},
+                                    {"id": "p2", "title": "设计"},
+                                ]
+                            },
+                        },
+                        {"id": "plan", "title": "重复 ID 的节点"},
+                        {"id": "empty", "title": ""},
+                    ]
+                },
+            },
+            "relationships": [
+                {"id": "rel-ok", "end1Id": "plan", "end2Id": "root", "title": "valid"},
+                {"id": "rel-bad", "end1Id": "plan", "end2Id": "ghost", "title": "dangling"},
+            ],
+        }
+    ]
+    _write("modern-lint-issues.xmind", _dump(lint_doc))
 
     _write_zip_spoof_fixtures()
 

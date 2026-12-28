@@ -365,13 +365,25 @@ code {
 
 .tree-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
 
+.topic-detail-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+  align-items: start;
+}
+
+.topic-detail-body > h4,
+.topic-detail-body > .topic-meta {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 860px) {
-  .tree-layout {
+  .topic-detail-body {
     grid-template-columns: 1fr;
   }
 }
@@ -386,7 +398,7 @@ code {
 
 .tree-wrap {
   overflow: auto;
-  max-height: 460px;
+  max-height: 540px;
   min-height: 150px;
   border-radius: 6px;
   background: radial-gradient(circle at 1px 1px, #21262d 1px, transparent 0) 0 0 / 22px 22px;
@@ -676,4 +688,263 @@ code {
 
 .markdown-editor:disabled {
   opacity: 0.5;
+}
+
+/* ---- Mind-map toolbar, Lint panel & SVG overlays ---- */
+.tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.tree-search {
+  flex: 1 1 220px;
+  min-width: 160px;
+  background: #0d1117;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.tree-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.tree-status {
+  font-size: 11.5px;
+}
+
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tool-btn {
+  background: #21262d;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.tool-btn:hover {
+  border-color: var(--accent);
+}
+
+.zoom-level {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #c9d1d9;
+}
+
+.action-btn.secondary {
+  background: #21262d;
+  border-color: var(--border);
+  color: var(--text);
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+
+.action-btn.secondary:hover:not(:disabled) {
+  background: #30363d;
+}
+
+.legend-line.relation {
+  border-top-color: #f778ba;
+  border-top-style: dashed;
+}
+
+.legend-box {
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border: 1.5px dashed rgba(88, 166, 255, 0.7);
+  background: rgba(88, 166, 255, 0.12);
+  border-radius: 3px;
+}
+
+.tree-node.match rect {
+  stroke: #3fb950;
+  stroke-width: 2.2;
+}
+
+.tree-node.dimmed {
+  opacity: 0.35;
+}
+
+.tree-node.collapsed rect {
+  stroke-dasharray: 4 3;
+}
+
+.tree-toggle {
+  cursor: pointer;
+  outline: none;
+}
+
+.tree-toggle-bg {
+  fill: #0d1117;
+  stroke: #58a6ff;
+  stroke-width: 1.2;
+}
+
+.tree-toggle:hover .tree-toggle-bg,
+.tree-toggle:focus-visible .tree-toggle-bg {
+  fill: #1f6feb;
+}
+
+.tree-toggle-sign {
+  stroke: #58a6ff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.tree-boundary rect {
+  fill: rgba(88, 166, 255, 0.08);
+  stroke: rgba(88, 166, 255, 0.55);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+}
+
+.tree-boundary-label {
+  fill: #79c0ff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tree-relation-line {
+  fill: none;
+  stroke: #f778ba;
+  stroke-width: 1.7;
+  stroke-dasharray: 7 5;
+}
+
+.tree-relation-arrow {
+  fill: #f778ba;
+}
+
+.tree-relation-label {
+  fill: #ff9bce;
+  font-size: 10.5px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #0d1117;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.lint-block {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #0d1117;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.lint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lint-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.lint-status {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.lint-status.lint-pass {
+  color: var(--pass);
+  border-color: rgba(63, 185, 80, 0.5);
+  background: rgba(63, 185, 80, 0.08);
+}
+
+.lint-status.lint-warn {
+  color: #d29922;
+  border-color: rgba(210, 153, 34, 0.55);
+  background: rgba(210, 153, 34, 0.1);
+}
+
+.lint-status.lint-fail {
+  color: var(--fail);
+  border-color: rgba(248, 81, 73, 0.55);
+  background: rgba(248, 81, 73, 0.08);
+}
+
+.lint-note {
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.lint-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.lint-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-left: 3px solid var(--border);
+  background: #161b22;
+  border-radius: 4px;
+}
+
+.lint-item.lint-error {
+  border-left-color: var(--fail);
+}
+
+.lint-item.lint-warning {
+  border-left-color: #d29922;
+}
+
+.lint-code {
+  font-family: var(--mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lint-item.lint-error .lint-code {
+  color: var(--fail);
+}
+
+.lint-item.lint-warning .lint-code {
+  color: #d29922;
+}
+
+.lint-message {
+  color: #c9d1d9;
+}
+
+.lint-where {
+  font-size: 11px;
 }
