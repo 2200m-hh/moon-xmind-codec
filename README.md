@@ -5,7 +5,7 @@
 
 用 MoonBit 编写的 `.xmind` 工具库与命令行工具：读取、结构校验、确定性内容指纹、主题树与元数据解析、Markdown 双向转换、结构化 diff、原生 `.xmind` 写回，以及零外部 import 的 `wasm-gc` 浏览器演示。
 
-> **版本说明**：本仓库 `main` 对应 `0.2.0`，在 `0.1.0` 的读取、校验、指纹、Markdown 与 diff 之上新增了**语义 Linter、资源保留写回、不可变 Builder、CLI `export` / `lint`、均衡思维导图 Web 工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）**等能力。`mooncakes.io` 已发布 `0.1.0`；如果 `moon search moon-xmind-codec` 尚未显示 `0.2.0`，请从源码构建使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
+> **版本说明**：本仓库 `main` 对应 `0.2.0`，在 `0.1.0` 的读取、校验、指纹、Markdown 与 diff 之上新增了**语义 Linter、资源保留写回、不可变 Builder、CLI `export` / `lint`、均衡思维导图 Web 工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）**等能力。`mooncakes.io` 已发布 `0.1.0` 与 `0.2.0`，可直接 `moon add 2200m-hh/moon-xmind-codec@0.2.0` 使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
 
 ## 功能一览
 
@@ -30,7 +30,7 @@
 moon add 2200m-hh/moon-xmind-codec
 ```
 
-> `mooncakes.io` 当前可检索到的发布版本为 `0.1.0`；要使用 `0.2.0` 的 Linter、资源保留写回与 Web 工作台，请按下节从源码构建，或在 `moon publish` 后升级。
+> `mooncakes.io` 当前可检索到的发布版本为 `0.2.0`，包含 Linter、资源保留写回与 Web 工作台；也可按下节从源码构建。
 
 ### 从源码构建（仓库最新版本）
 
@@ -205,7 +205,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - ZIP 安全在归一化前检查原始成员名并做物理结构校验；资源上限为 4,096 成员 / 单成员 16 MiB / 总计 64 MiB，解压在到达上限前按块中止（不先完整膨胀）；不支持加密 ZIP、ZIP64 与系统性非 UTF-8 文件名模糊测试。
 - 主题嵌套上限 512 层；Markdown 导入同样前置拦截超深缩进（512 层上限，1500 层返回错误而非栈溢出）。
 - 兼容性结论基于仓库样本与 19 个固定外部语料，不声称覆盖所有 XMind 版本或全部特性。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含 `0.2.0` 的语义 Linter、资源保留写回、CLI `lint` 与均衡思维导图工作台能力。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回、CLI `lint` 与均衡思维导图工作台能力（`0.1.0` 不含）。
 
 ## 材料
 
@@ -243,4 +243,4 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 7. ✅ 原生 `.xmind` 写回、不可变 Builder、CLI `export`、属性/fuzz 测试。
 8. ✅ 浏览器 SVG 主题树、节点详情、画布切换与浏览器内 `.xmind` 导出下载。
 9. ✅ 语义 Linter（核心 + CLI + `report_json` + Web 面板）、资源保留写回、均衡思维导图工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）。
-10. 后续：发布 `0.2.0` 到 mooncakes.io（若尚未发布）；扩展样式 / 主题保真与更多版本兼容样本。
+10. 后续：扩展样式 / 主题保真与更多版本兼容样本。
