@@ -59,7 +59,8 @@
 - 数字渲染统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
 - 重复成员名不给出中央目录字节偏移（报错会列出重复的名称）。
 - ZIP64、加密 ZIP、系统性非 UTF-8 文件名、超大文件（> 64 MiB 解压）未覆盖；伪造头部/损坏 Deflate 已通过定向用例与 300 例破坏性 fuzz 验证（0 崩溃、0 源码位置泄露）。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 自动修复为 `0.3.0` 新增能力，只做确定性保守修复（不自动补空标题，不改写无法无歧义修复的结构损坏）。
+- 自动修复 `fix` 在本仓库 lint 夹具与干净夹具上验证：lint fixture 3 Error + 2 Warning → `fix` 应用 4 项修复 → 0 Error + 1 Warning（仅 `empty-title`），修复后包用独立 Python `zipfile` 校验成员/内容/资源保留，二次 `fix` 字节不变。
 
 ## 4. 复现命令
 
@@ -68,6 +69,7 @@ moon check --target all --deny-warn
 moon test --target all --deny-warn
 moon test --target all --release --deny-warn
 python3 scripts/test_export_cli.py
+python3 scripts/test_fix_cli.py
 python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 bash scripts/verify.sh
 bash scripts/test-web.sh
@@ -77,9 +79,10 @@ bash scripts/test-web.sh
 
 ```text
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
-export: PASS format=content.json bytes=1159 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+export: PASS format=content.json bytes=1158 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
 check: FAIL unsafe member ../evil.txt: parent-directory segment
 lint: FAIL sheets=1 errors=3 warnings=2
+fix: PASS applied=4 errors=3->0 warnings=2->1
 corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)
 ```
 

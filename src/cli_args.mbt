@@ -14,7 +14,8 @@ pub fn is_command(value : String) -> Bool {
   value == "markdown" ||
   value == "diff" ||
   value == "export" ||
-  value == "lint"
+  value == "lint" ||
+  value == "fix"
 }
 
 ///|
@@ -41,7 +42,11 @@ pub fn has_operands(
   if index < 0 {
     return false
   }
-  let needed = if command == "diff" || command == "export" { 2 } else { 1 }
+  let needed = if command == "diff" || command == "export" || command == "fix" {
+    2
+  } else {
+    1
+  }
   args.length() >= index + 1 + needed
 }
 

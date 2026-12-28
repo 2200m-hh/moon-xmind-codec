@@ -60,3 +60,10 @@ echo
 echo "== 8b. clean document passes lint =="
 $RUN lint fixtures/generated/modern-relations.xmind
 echo "exit=$?"
+
+echo
+echo "== 9. deterministic auto-fix repairs lint errors =="
+$RUN fix fixtures/generated/modern-lint-issues.xmind "$DEMO_TMP/fixed.xmind"
+echo "exit=$?"
+$RUN lint "$DEMO_TMP/fixed.xmind"
+echo "exit=$?"

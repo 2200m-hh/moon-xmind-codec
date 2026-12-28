@@ -15,8 +15,8 @@ bash scripts/verify.sh
 bash scripts/test-web.sh        # 需要 Node.js >= 22 与 Chrome/Chromium
 ```
 
-- 当前非测试源码：**16 个文件，3,865 有效行**（原始 4,741 行；去空行/注释，不含 `*_test.mbt`）。
-- 测试：**83/83**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
-- 可运行示例：7 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（10 个内置样本 + 均衡思维导图工作台 + 语义 Lint 面板 + 折叠/搜索/缩放 + `.xmind` / SVG 下载）。
+- 当前非测试源码：**17 个文件，4,298 有效行**（原始 5,251 行；去空行/注释，不含 `*_test.mbt`）。
+- 测试：**87/87**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
+- 可运行示例：8 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint` / `fix`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、`python3 scripts/test_fix_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（10 个内置样本 + 均衡思维导图工作台 + 语义 Lint 面板 + 折叠/搜索/缩放 + `.xmind` / SVG 下载）。
 - 代码证据提交：以 `main` HEAD 为准；最新 CI 结果见 GitHub Actions 徽章。
 - 早期申报/归档材料（AI 使用说明、申报骨架、Q&A 等）已从 `main` 移出，保存在独立分支 [`contest-materials`](https://github.com/2200m-hh/moon-xmind-codec/tree/contest-materials/docs)，不随产品文档维护。

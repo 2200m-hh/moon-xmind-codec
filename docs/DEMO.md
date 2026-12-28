@@ -1,6 +1,6 @@
-# 三分钟演示脚本
+# 四分钟演示脚本
 
-**目标**：让评审在 3 分钟内看到「字节变了但内容没变」「内容变了」「危险包被拒绝」「旧版能读」「往返有边界」「旧版/现代版原生写回」「语义错误被 Lint 拦住」，以及「浏览器里用均衡思维导图工作台检查并导出 `.xmind` / SVG」。
+**目标**：让评审在 4 分钟内看到「字节变了但内容没变」「内容变了」「危险包被拒绝」「旧版能读」「往返有边界」「旧版/现代版原生写回」「语义错误被 Lint 拦住」，「语义错误被自动修复」以及「浏览器里用均衡思维导图工作台检查并导出 `.xmind` / SVG」。
 
 **前置**：仓库已 clone；MoonBit 工具链可用；全程离线，不依赖 XMind 安装或网络。
 
@@ -20,9 +20,10 @@ bash scripts/demo.sh
 | 1:40–2:05 | `check fixtures/legacy/demo.xmind` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` | 旧版 xmap 2.0 也能解析；关系也计数 |
 | 2:05–2:25 | `check fixtures/invalid/traversal.xmind` | `check: FAIL ... parent-directory segment`，`exit=1` | 路径逃逸被拒绝，错误可定位，退出码可用于 CI |
 | 2:25–2:55 | `markdown fixtures/generated/modern-relations.xmind` | `@relationship` / `@boundary` / `@summary` + `# LOSS: summary child topics are not represented in Markdown` | Markdown 往返不是「假装无损」：确实未表示的节点（summary child）明确列为 loss；根级 detached 已由 `## Detached` 表示，不误报 |
-| 2:55–3:20 | `export fixtures/legacy/demo.xmind <临时文件>` + `check` | `export: PASS format=content.json bytes=1159 members=3 ... topics=15` + `check: PASS format=content.json sheets=2 topics=15 relationships=1` | 原生 `.xmind` 写回闭环：旧版 `content.xml` 直接重编码为标准现代 `.xmind`（DEFLATE `content.json` + `manifest.json` + `metadata.json`） |
-| 3:20–3:45 | `lint fixtures/generated/modern-lint-issues.xmind` + `lint fixtures/generated/modern-relations.xmind` | 首行 `lint: FAIL sheets=1 errors=3 warnings=2`，逐条规则与位置，`exit=1`；干净样本 `lint: PASS ...`，`exit=0` | 结构检查只保证「包能读」，语义 Linter 额外拦截重复 id、悬空关系/概要、越界范围、空标题与重复标签；退出码可直接接 CI |
-| 3:45–3:55 | 收束 | — | 「读得进、写得回、验得出、查得出语义问题、说得清边界」 |
+| 2:55–3:20 | `export fixtures/legacy/demo.xmind <临时文件>` + `check` | `export: PASS format=content.json bytes=1158 members=3 ... topics=15` + `check: PASS format=content.json sheets=2 topics=15 relationships=1` | 原生 `.xmind` 写回闭环：旧版 `content.xml` 直接重编码为标准现代 `.xmind`（DEFLATE `content.json` + `manifest.json` + `metadata.json`） |
+| 3:20–3:40 | `lint fixtures/generated/modern-lint-issues.xmind` + `lint fixtures/generated/modern-relations.xmind` | 首行 `lint: FAIL sheets=1 errors=3 warnings=2`，逐条规则与位置，`exit=1`；干净样本 `lint: PASS ...`，`exit=0` | 结构检查只保证「包能读」，语义 Linter 额外拦截重复 id、悬空关系/概要、越界范围、空标题与重复标签；退出码可直接接 CI |
+| 3:40–4:05 | `fix fixtures/generated/modern-lint-issues.xmind <临时文件>` + `lint <临时文件>` | `fix: PASS applied=4 errors=3->0 warnings=2->1`，逐条 `fixed[...]`；修复后 `lint: PASS sheets=1 errors=0 warnings=1`（仅剩 `empty-title`） | 从「发现问题」到「安全自动修复」闭环：重复 id 后续改名 `plan~2`、labels 去重、越界 boundary 与悬空 relationship 删除，不自动编造空标题；对已修复包再 `fix` 字节不变 |
+| 4:05–4:15 | 收束 | — | 「读得进、写得回、验得出、查得出语义问题、修得安全、说得清边界」 |
 
 ## 逐条命令与输出
 
@@ -87,6 +88,8 @@ moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
 # exit=1
 
 moon run src/cmd --target js -- lint fixtures/generated/modern-relations.xmind
+moon run src/cmd --target js -- fix fixtures/generated/modern-lint-issues.xmind /tmp/fixed.xmind
+moon run src/cmd --target js -- lint /tmp/fixed.xmind
 # lint: PASS sheets=1 errors=0 warnings=0
 # exit=0
 ```

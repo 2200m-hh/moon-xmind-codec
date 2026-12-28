@@ -15,6 +15,7 @@ python3 scripts/check_links.py
 python3 scripts/stats.py > /dev/null
 python3 scripts/make_web_samples.py --check
 python3 scripts/test_export_cli.py
+python3 scripts/test_fix_cli.py
 if python3 scripts/fetch_corpus.py --check --quiet 2>/dev/null; then
   python3 scripts/test_corpus.py
 else

@@ -7,6 +7,7 @@ fn usage_and_exit() -> Unit {
   println(
     "       moon-xmind-codec export <input.xmind|input.md> <output.xmind>",
   )
+  println("       moon-xmind-codec fix <input.xmind> <output.xmind>")
   @env.exit(2)
 }
 
@@ -87,6 +88,33 @@ fn run_export(input_path : String, output_path : String) -> Unit {
 }
 
 ///|
+/// Auto-fix semantic lint errors in an `.xmind` package and write the repaired
+/// package to `output`, printing a deterministic repair report.
+fn run_fix(input_path : String, output_path : String) -> Unit {
+  let bytes = read_input(input_path)
+  let result = @xmind.fix_xmind_bytes(bytes)
+  let (out_bytes, report) = match result {
+    Ok(value) => value
+    Err(message) => {
+      println("error: \{input_path}: " + message)
+      @env.exit(1)
+      return
+    }
+  }
+  @fs.write_bytes_to_file(output_path, out_bytes) catch {
+    _ => {
+      println("error: \{output_path}: cannot write output file")
+      @env.exit(1)
+      return
+    }
+  }
+  println(report.to_string())
+  if !report.is_clean() {
+    @env.exit(1)
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   let index = @xmind.command_index(args)
@@ -131,6 +159,13 @@ fn main {
   }
   if command == "export" {
     run_export(
+      @xmind.operand_at(args, index, 1),
+      @xmind.operand_at(args, index, 2),
+    )
+    return
+  }
+  if command == "fix" {
+    run_fix(
       @xmind.operand_at(args, index, 1),
       @xmind.operand_at(args, index, 2),
     )
