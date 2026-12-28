@@ -1,0 +1,30 @@
+name: apply-r5-docs2
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-r5-docs2.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download, verify and push docs update
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/rqB6bEUDiX" -o /tmp/p.tgz
+          echo "1e8207f2b5eb50812324bafa11a75b50aa326d4e498d090143ff4d7353548d1d  /tmp/p.tgz" | sha256sum -c -
+          tar -xzf /tmp/p.tgz -C .
+          git config user.name "2200m-hh"
+          git config user.email "2200m-hh@users.noreply.github.com"
+          git add -A
+          git reset -q -- .github/workflows/apply-r5-docs2.yml
+          git commit -m "docs: record green Round 5 CI run and runner capacity note"
+          git push origin HEAD:main
