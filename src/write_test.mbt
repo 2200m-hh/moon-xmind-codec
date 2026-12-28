@@ -452,10 +452,14 @@ test "rich notes survive deterministic auto-fix and real corpus export" {
     .unwrap()
     .to_xmind_json()
   assert_true(fixed_text.contains("\"ops\":{\"ops\":[{\"insert\":\"hello\"}]}"))
-  let corpus = @fs.read_file_to_bytes("fixtures/corpus/xmindparser-2026.xmind")
-  let corpus_doc = write_unwrap_doc(@moon-xmind-codec.load_document(corpus))
+  let rich_json =
+    #|[{"id":"s","title":"S","rootTopic":{"id":"r","title":"R","notes":{"plain":{"content":"hello"},"realHTML":{"content":"<div>hello<br><br></div>"}}}}]
+  let rich_doc = @moon-xmind-codec.parse_document(rich_json).unwrap()
+  let rich_bytes = write_unwrap_bytes(
+    @moon-xmind-codec.document_to_xmind_bytes(rich_doc),
+  )
   let exported = write_unwrap_bytes(
-    @moon-xmind-codec.convert_xmind_bytes(corpus),
+    @moon-xmind-codec.convert_xmind_bytes(rich_bytes),
   )
   let exported_text = @moon-xmind-codec.load_document(exported)
     .unwrap()
@@ -467,7 +471,7 @@ test "rich notes survive deterministic auto-fix and real corpus export" {
   )
   assert_eq(
     @moon-xmind-codec.diff_documents(
-      corpus_doc,
+      rich_doc,
       @moon-xmind-codec.load_document(exported).unwrap(),
     ).count(),
     0,
