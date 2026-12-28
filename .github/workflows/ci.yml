@@ -67,6 +67,8 @@ jobs:
           python3 scripts/make_web_samples.py --check
       - name: CLI export end-to-end (native .xmind write-back)
         run: python3 scripts/test_export_cli.py
+      - name: CLI fix end-to-end (deterministic auto-fix)
+        run: python3 scripts/test_fix_cli.py
       - name: External real-world corpus round-trip (pinned commits + SHA-256)
         run: |
           python3 scripts/fetch_corpus.py
