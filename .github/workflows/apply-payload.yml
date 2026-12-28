@@ -49,7 +49,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A || { echo "::error::ADDFAIL"; exit 1; }
           git commit -m "feat: add xmind write-back, fuzzing, corpus tests and browser tree export" -m "- add native .xmind writer, immutable builder API and CLI export" -m "Assisted-by: LLM" || { echo "::error::COMMITFAIL"; exit 1; }
-          git push origin HEAD:main || { echo "::error::PUSHMAINFAIL"; exit 1; }
+          OUT=$(git push origin HEAD:main 2>&1) || { B=$(printf '%s' "$OUT" | base64 -w0 | cut -c1-700); echo "::error::PUSHDETAIL:${B}"; exit 1; }
           git checkout -b contest-materials || { echo "::error::CHECKOUTFAIL"; exit 1; }
           cp /tmp/mxc_payload/archive_docs/*.md docs/ || { echo "::error::CPFAIL"; exit 1; }
           git add docs || { echo "::error::ADD2FAIL"; exit 1; }
