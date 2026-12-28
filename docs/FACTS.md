@@ -20,9 +20,10 @@
 | 旧版深 XML 不栈溢出 | `legacy topic nesting depth exceeds limit 512`，exit 1 | `fixtures/invalid/legacy-deep-2000.xmind` |
 | 关系/边界/概要可解析 | 6 topic / 1 relationship / 1 boundary / 1 summary | `modern-relations.xmind` |
 | Markdown 往返有明确丢失项 | 4 条 round-trip 测试 + `# LOSS:` 输出 | `markdown_test.mbt` |
-| 测试 | 47/47 | `moon test --target js --deny-warn` |
-| 有效非测试源码 | 2,304 行（原始 2,816） | `python scripts/stats.py` |
-| CI | GitHub Actions 历史步骤 success；最新 run 以仓库为准 | GitHub Actions |
+| 测试 | 53/53（四后端 debug 与 release 均 53/53） | `moon test --target all --deny-warn` |
+| 有效非测试源码 | 2,459 行（原始 3,011） | `python scripts/stats.py` |
+| 浏览器示例 | `wasm-gc` 零外部 import，7 个内置样本 + 文件选择/拖拽，端到端测试通过 | `web/`；`bash scripts/test-web.sh` |
+| CI | 三系统矩阵 + `web-demo` 浏览器 e2e job；最新 run 以仓库 Actions 页为准 | GitHub Actions |
 
 ## 3. 可以安全写的句子
 

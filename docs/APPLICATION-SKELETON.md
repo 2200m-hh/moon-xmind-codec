@@ -33,9 +33,10 @@
 
 ### 5. 验证（数字统一从这里取）
 
-- 有效非测试源码：**2,304 行**（`scripts/stats.py`，去空行/注释，不含测试；原始 2,816 行）。
-- 测试：**47/47**（`moon test --target js --deny-warn`）。
-- CI：GitHub Actions 历史运行全部步骤通过；最新 run 以仓库为准。
+- 有效非测试源码：**2,459 行**（`scripts/stats.py`，去空行/注释，不含测试；原始 3,011 行）。
+- 测试：**53/53**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
+- 示例：5 个 CLI 命令 + `scripts/demo.sh` 离线演示 + `web/` 最小 `wasm-gc` 浏览器示例。
+- CI：GitHub Actions 三系统矩阵（Ubuntu/macOS/Windows）+ `web-demo` 浏览器端到端 job；最新 run 以仓库 Actions 页为准。
 - 样本：5 个真实/夹具 + 14 个派生变体 + 8 个无效/边界样本；来源/许可证/SHA-256 见 `fixtures/README.md`。
 
 ### 6. 边界（主动写，不藏）

@@ -11,10 +11,11 @@
 
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
-| 非测试源文件 | 11 个 | `scripts/stats.py` |
-| 原始非测试行 | 2,816 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **2,304** | `scripts/stats.py` |
-| 测试 | **47/47 通过** | `moon test --target js --deny-warn` |
+| 非测试源文件 | 13 个 | `scripts/stats.py` |
+| 原始非测试行 | 3,011 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **2,459** | `scripts/stats.py` |
+| 测试 | **53/53 通过**（四后端 debug 与 release 均 53/53） | `moon test --target all --deny-warn` |
+| 浏览器示例 | 1 个最小 Web Demo（7 个内置样本 + 文件选择/拖拽） | `web/` + `bash scripts/test-web.sh` |
 | 真实/夹具样本 | 5 个 | `fixtures/README.md` |
 | 派生变体 | 14 个 | `fixtures/generated/` |
 | 无效/边界样本 | 8 个 | `fixtures/invalid/` |
@@ -35,24 +36,27 @@
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点 |
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入；全量测试 47/47 |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt::markdown roundtrip keeps ...`（4 条） | `markdown` 输出可再导入；全量测试 53/53 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt::diff reports added removed notes and relationship` | `diff: 5 change(s)`；`+` / `-` / `~` 输出 |
 | Markdown 明确报告丢失项 | `src/markdown.mbt` | `markdown_test.mbt::markdown report lists unknown field loss` | `# LOSS: unknown JSON fields ...` |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization` | canonical digest 与原始 content 相同 |
 | 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode） | 4 个现代样本与 Python 参考逐字节一致 |
-| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | CI job | run 49258604280（`34334d7`）及更早 run 47994649564、run 47996389311 |
+| 单包 JSON 检查报告（含干净错误信息） | `src/report.mbt::report_json` | `report_test.mbt`（6 条测试：现代/旧版/转义往返/逃逸拒绝/非 ZIP 垃圾/指纹不变量） | `report_json(bytes)` 输出合法 JSON；拒绝包 `ok=false` 且不输出 `src/zip_*.mbt` 内部位置 |
+| 浏览器 `wasm-gc` 零外部 import 调用 | `src/cmd/wasm/main.mbt`（`xmind_*` 导出） | `scripts/test_web.mjs` wasm-direct 断言 | `WebAssembly.Module.imports` 长度为 0；7 个内置样本与 Node/CLI 指纹一致 |
+| 浏览器端到端可用且防注入 | `web/index.html`、`web/app.js`、`web/styles.css` | `scripts/test_web.mjs` browser-e2e 断言（Chromium 实测） | 7 个按钮点击 + 文件选择上传 + 拖拽拒绝全部符合预期；`Runtime.exceptionThrown` 为 0；`#result-markdown` 子元素数为 0 |
+| CI 在真实 runner 上通过 | `.github/workflows/ci.yml` | `check` 三系统矩阵 + `web-demo` job | 历史 run 49258604280（`34334d7`）等通过；当前矩阵结果见 Actions 徽章与最新 run |
 
 ## 3. 关键命令输出
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 47, passed: 47, failed: 0.
+Total tests: 53, passed: 53, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   2816    2304
+TOTAL   3011    2459
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
-path=... format=content.json members=6 sheets=1 topics=6 depth=2 digest=4c1d7c79...955f66
+path=... format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79...955f66
 
 $ moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
@@ -98,6 +102,7 @@ exit=1
 - run 49258604280（`34334d7`）：rc2 跨环境复现记录，全部 success。
 - run 51037738602（`c8f3302`）：文档核对提交，全部 success。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
+- 2026-12-28 升级：`check` job 扩为 `ubuntu-latest` / `macos-latest` / `windows-latest` 矩阵（`check` / `build --target all` / `build wasm-gc release` / `fmt --check` / `test --target all` debug 与 `--release` / `diff --check`）；新增 `web-demo` job（链接、stats、内置样本新鲜度、CLI demo 输出逐字节比对、真实 Chrome 端到端测试）。最新一次 run 编号与状态以 GitHub Actions 页实时显示为准。
 
 ## 6. 不构成证据的内容
 
@@ -125,3 +130,5 @@ exit=1
 2026-12-22 复核（`34334d7`）：新鲜 clone 重跑 `moon check --deny-warn`、`moon build --target js --deny-warn`、`moon fmt --check`、`moon test --target js --deny-warn`（47/47）、`python3 scripts/stats.py`（2,816 / 2,304）、`python3 scripts/check_links.py`（PASS）、`bash scripts/demo.sh` 全部通过；4 个现代样本指纹与 Python 参考实现一致；mooncakes 0.1.0 包的 `src/` 与本仓库逐字节一致；在全新 MoonBit 工程中 `moon add 2200m-hh/moon-xmind-codec@0.1.0` 后 `moon check --deny-warn` 通过。
 
 2026-12-27 rc3 复核（`c8f3302`）：按官方最新验收指南升级到 `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9 (2026-12-22)` 后，重跑 `moon check --deny-warn`、`moon build --target js --deny-warn`、`moon fmt --check`、`moon test --target js --deny-warn`（47/47）、`python3 scripts/stats.py`（2,816 / 2,304）、`python3 scripts/check_links.py`（PASS）、`bash scripts/demo.sh`（与 `docs/demo-output.txt` 逐字节一致）全部通过；`inspect` 与旧版 `check` 输出不变；另运行 `moon test --target all --deny-warn`，wasm / wasm-gc / js / native 四个后端均为 47/47。满足「moonc 不低于 1.0.0-rc3」。
+
+2026-12-28 验收展示补强（在 `00a3649` 基础上本地先行验证）：新增 `report_json` 与 `src/cmd/wasm`（`foreign_library`，`supported_targets = "wasm-gc+wasm+js"`，四后端测试自动跳过不适用的 native 项），库单测由 47 增至 **53**。本地 `moon check --deny-warn`、`moon build --target all --deny-warn`、`moon fmt --check`、`moon test --target all --deny-warn` 与 `--release`（wasm / wasm-gc / js / native 各 53/53）、`bash scripts/verify.sh`、`bash scripts/test-web.sh`（含本机 Chromium 146 无头浏览器真实点击/上传/拖拽与截图复核）全部通过；`scripts/stats.py` 当前输出 **3,011 / 2,459**。多系统 CI 远端结果以推送后的 GitHub Actions run 为准。

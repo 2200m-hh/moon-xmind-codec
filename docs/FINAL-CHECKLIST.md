@@ -9,12 +9,12 @@
 | # | 要求 | 状态 | 依据 |
 | --- | --- | --- | --- |
 | 1 | MoonBit 为主要实现语言，moonc ≥ `1.0.0-rc3` | 代码满足；已在 `v1.0.0-rc3+59b6157b9` 下通过全部检查；CI 默认安装最新工具链 | `src/*.mbt` 全为 MoonBit；`.github/workflows/ci.yml` 打印 `moon version --all` |
-| 2 | GitHub 公开、提交记录清晰 | 通过 | `https://github.com/2200m-hh/moon-xmind-codec`，41 个提交 |
+| 2 | GitHub 公开、提交记录清晰 | 通过 | `https://github.com/2200m-hh/moon-xmind-codec`（持续提交记录，最新提交以 GitHub 为准） |
 | 3 | 源码结构清晰、能完成声明功能 | 通过 | `src/` 按 zip / archive / model / canonical / markdown / diff 拆分 |
 | 4 | README：目标、安装、用法、示例、可复现 | 通过 | `README.md` 的「为什么做 / 安装 / 快速开始 / 已验证事实」 |
-| 5 | CI 覆盖检查、构建、测试 | 通过 | `ci.yml`：`moon check` → `moon build` → `moon test` |
-| 6 | 至少一个可运行示例或最小样例 | 通过 | `README.md` 快速开始的 5 条 `moon run`；`scripts/demo.sh` 一键离线演示 |
-| 7 | 完整测试覆盖核心路径 | 通过 | `moon test --target js --deny-warn` 47/47；`--target all` 四个后端 47/47 |
+| 5 | CI 覆盖检查、构建、测试 | 通过 | `ci.yml`：`check` 三系统矩阵（Ubuntu/macOS/Windows）跑 check/build/test/fmt，`web-demo` job 跑链接、demo 一致性与浏览器 e2e |
+| 6 | 至少一个可运行示例或最小样例 | 通过 | `README.md` 快速开始 5 条 `moon run`；`scripts/demo.sh` 离线演示；`web/` 最小 `wasm-gc` 浏览器示例 |
+| 7 | 完整测试覆盖核心路径 | 通过 | `moon test --target all --deny-warn` 四个后端 53/53；`--release` 四个后端 53/53；Web 示例另有 `test_web.mjs` 端到端断言 |
 | 8 | 发布到 mooncakes.io | 通过（2026-12-14） | `moon search moon-xmind-codec` 返回 `2200m-hh/moon-xmind-codec@0.1.0` |
 | 9 | OSI 认可许可证 | 通过 | MIT（`LICENSE`、`moon.mod` 的 `license = "MIT"`） |
 
@@ -23,13 +23,16 @@
 - [x] `moon check --deny-warn`
 - [x] `moon build --target js --deny-warn`
 - [x] `moon fmt --check`
-- [x] `moon test --target js --deny-warn`（47/47）
-- [x] `moon test --target all --deny-warn`（wasm / wasm-gc / js / native 均 47/47）
+- [x] `moon test --target js --deny-warn`（53/53）
+- [x] `moon test --target all --deny-warn`（wasm / wasm-gc / js / native 均 53/53）
+- [x] `moon test --target all --release --deny-warn`（四后端均 53/53）
 - [x] `git diff --check`
-- [x] `python scripts/stats.py`（2,816 / 2,304）
+- [x] `python scripts/stats.py`（3,011 / 2,459）
 - [x] `python scripts/check_links.py`
-- [x] `bash scripts/demo.sh` 可离线跑通
-- [x] GitHub Actions 在 `main` 上通过（最近记录：run 51037738602、提交 c8f3302；后续以 Actions 页为准）
+- [x] `python3 scripts/make_web_samples.py --check`
+- [x] `bash scripts/demo.sh` 可离线跑通且与 `docs/demo-output.txt` 逐字节一致
+- [x] `bash scripts/test-web.sh`（Node wasm 直测 + 无头 Chrome/Chromium 端到端测试）
+- [x] GitHub Actions 历史 run 通过；最新多系统矩阵 run 以 Actions 页实时结果为准
 - [ ] 发布 tag（可选，建议 `v0.1.0`；由本人决定）
 
 ## 2. 材料
@@ -50,7 +53,7 @@
 cd moon-xmind-codec
 python3 scripts/check_links.py
 python3 scripts/stats.py
-moon test --target js --deny-warn
+moon test --target all --deny-warn
 bash scripts/demo.sh
 git status --porcelain
 ```
@@ -59,7 +62,7 @@ git status --porcelain
 
 - `git status` 干净；
 - HEAD 与 `origin/main` 一致；
-- README/正文/证据索引三处数字一致（47、2,304、2,816）；
+- README/正文/证据索引三处数字一致（53、2,459、3,011）；
 - 不出现「首个/唯一/全版本兼容/保证获奖」。
 
 ## 4. 明确不做的

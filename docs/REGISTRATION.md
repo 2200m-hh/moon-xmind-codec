@@ -70,8 +70,8 @@
 
 **我们的 MVP 对应**：
 
-- 2,304 行有效非测试 MoonBit 源码（原始 2,816 行）；47/47 测试。
-- `bash scripts/demo.sh` 可离线跑：`inspect` / `fingerprint` / `diff` / `check` / `markdown`。
+- 2,459 行有效非测试 MoonBit 源码（原始 3,011 行）；53/53 测试（四后端 debug/release 均通过）。
+- `bash scripts/demo.sh` 可离线跑：`inspect` / `fingerprint` / `diff` / `check` / `markdown`；另有 `web/` 最小 `wasm-gc` 浏览器示例。
 - README 首屏有快速开始；`docs/DEMO.md` 有 3 分钟脚本。
 
 ## 6. 边界

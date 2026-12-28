@@ -5,7 +5,7 @@
 
 ## 1. AI 参与范围
 
-- 代码草稿：ZIP/JSON 读取、主题树模型、旧版 XML 适配、Markdown 导出/导入、CLI 结构。
+- 代码草稿：ZIP/JSON 读取、主题树模型、旧版 XML 适配、Markdown 导出/导入、CLI 结构，以及验收展示补强的 `report_json` JSON 报告、`src/cmd/wasm` 零 import 桥接与 `web/` 最小演示页。
 - 测试草稿：规范化指纹、ZIP 不变量、路径逃逸、旧版解析、Markdown 往返。
 - 文档整理：README、兼容矩阵、证据索引、演示脚本、Q&A 草稿。
 

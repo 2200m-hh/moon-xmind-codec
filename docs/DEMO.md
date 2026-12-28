@@ -60,6 +60,21 @@ moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmi
 # # LOSS: summary child topics ...
 ```
 
+## 浏览器 wasm-gc 演示（可选）
+
+```bash
+# 方式 A：构建 wasm（产物不入库，由脚本生成）后启动本地静态服务
+bash scripts/build-web.sh
+python3 -m http.server 8765 -d web
+# 打开 http://localhost:8765/ ，依次点击「现代 JSON 基线」「STORED 重新打包」「改一个标题」「路径逃逸攻击包」
+
+# 方式 B：从源码重新构建 wasm 并跑自动化端到端测试（需要 Node.js >= 22 与 Chrome/Chromium）
+bash scripts/build-web.sh
+bash scripts/test-web.sh
+```
+
+讲解要点：前两个样本的指纹都是 `e146142b...64b22`（ZIP 打包方式变了、内容没变）；「改一个标题」变为 `f7039b6f...87123`；「路径逃逸攻击包」在浏览器里同样返回 `check: FAIL unsafe member ../evil.txt: parent-directory segment`。
+
 ## 录屏备用（可选）
 
 1. 2026-12-27 官方验收指南只验收 GitHub 仓库快照，不要求另行提交录屏。

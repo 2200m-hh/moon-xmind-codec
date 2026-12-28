@@ -45,20 +45,20 @@ MoonBit365 的定位是**赛事 Token / AI API 额度**：
 
 - **库**：`src/` 下的 MoonBit 包，供其他 MoonBit 程序调用。
 - **CLI**：`src/cmd`，五个命令：`inspect` / `fingerprint` / `check` / `markdown` / `diff`。
-- **可运行示例**：`fixtures/` 离线样本 + `scripts/demo.sh`。
-- **可维护性**：47 个测试、CI、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`。
+- **可运行示例**：`fixtures/` 离线样本 + `scripts/demo.sh` + `web/` 最小 `wasm-gc` 浏览器示例（7 个内置样本 + 本地文件选择/拖拽）。
+- **可维护性**：53 个库测试（四后端 debug/release）、多系统 CI 与浏览器 e2e job、`scripts/verify.sh`、`scripts/stats.py`、`scripts/check_links.py`、`scripts/test-web.sh`。
 
 ## 4. 和官方验收标准的对应（2026-12-27 版 9 条）
 
 | 官方要求 | 本项目证据 |
 |---|---|
-| 1. MoonBit 为主，moonc ≥ `1.0.0-rc3` | 有效非测试源码 2,304 行；核心读写/指纹/模型/CLI 均为 MoonBit；已在 `moonc v1.0.0-rc3+59b6157b9` 下通过 check/build/fmt/test |
+| 1. MoonBit 为主，moonc ≥ `1.0.0-rc3` | 有效非测试源码 2,459 行（原始 3,011）；核心读写/指纹/模型/CLI/wasm 桥接均为 MoonBit；已在 `moonc v1.0.0-rc3+59b6157b9` 下通过 check/build/fmt/test |
 | 2. GitHub 公开、提交记录清晰 | https://github.com/2200m-hh/moon-xmind-codec；持续提交记录 |
 | 3. 源码结构清晰、完成声明功能 | `src/` 按 zip / archive / model / canonical / markdown / diff 拆分；5 个 CLI 命令可用 |
 | 4. README 说明目标、安装、用法、示例、可复现 | `README.md`；快速开始与离线演示命令可复现 |
-| 5. 使用 CI 并覆盖检查、构建、测试 | `.github/workflows/ci.yml`：Check / Build / Format / Test / Diff hygiene |
-| 6. 至少一个可运行示例或最小样例 | `scripts/demo.sh` + `fixtures/` 样本 + README 快速开始 |
-| 7. 完整测试覆盖核心路径 | `moon test --target js --deny-warn`：47/47 |
+| 5. 使用 CI 并覆盖检查、构建、测试 | `.github/workflows/ci.yml`：`check`（Ubuntu/macOS/Windows 三系统矩阵：Check / Build all targets / Build wasm-gc release / Format / Test all targets debug & release / Diff hygiene）+ `web-demo`（链接、样本一致性、CLI demo 逐字节比对、浏览器 e2e） |
+| 6. 至少一个可运行示例或最小样例 | `scripts/demo.sh` + `fixtures/` 样本 + README 快速开始 + `web/` 最小 `wasm-gc` 浏览器示例 |
+| 7. 完整测试覆盖核心路径 | 53/53（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）+ `scripts/test-web.sh` 覆盖 Web 示例交互路径 |
 | 8. 发布到 mooncakes.io | `2200m-hh/moon-xmind-codec@0.1.0`（`moon add 2200m-hh/moon-xmind-codec`） |
 | 9. OSI 认可许可证；参考/移植合规 | 项目 MIT；第三方样本与依赖许可证见 `README.md` 与 `fixtures/README.md`；实现为原创，非移植 |
 

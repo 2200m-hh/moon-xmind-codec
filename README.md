@@ -4,7 +4,7 @@
 
 MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0，已发布到 mooncakes.io）。
 
-> 状态：v0.1.0 已发布（`moon add 2200m-hh/moon-xmind-codec`）。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验（含原始成员名、真实解压长度与 CRC-32 的体积限制），对现代版与旧版均生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。完整样式/主题保留与更完整的兼容矩阵仍在开发中；已知限制见文末。
+> 状态：v0.1.0 已发布（`moon add 2200m-hh/moon-xmind-codec`）。仓库 `main` 另提供基于 `wasm-gc` 的最小浏览器示例（`web/`，无需安装桌面软件即可在本地浏览器体验）。已能读取真实现代版 `content.json` 与旧版 `content.xml`，解析主题树、关系、边界、概要，执行 ZIP 成员安全校验（含原始成员名、真实解压长度与 CRC-32 的体积限制），对现代版与旧版均生成与 ZIP 压缩方式无关的规范化 SHA-256，并支持 Markdown 导出/导入与丢失报告。完整样式/主题保留与更完整的兼容矩阵仍在开发中；已知限制见文末。
 
 ## 为什么做
 
@@ -21,6 +21,7 @@ MoonBit 的 `.xmind` 文件编解码与确定性指纹工具（v0.1.0，已发�
 - Markdown 导出/导入：`@id`、`@labels`、`@markers`、`@href`、`@note`、`@boundary`、`@summary`、`@relationship` 元数据行；导出同时给出丢失报告。
 - 结构差异：`diff` 按 ID 对齐，输出新增/删除主题、标题/备注/标签/标记/关系变化；有差异时退出码为 1。
 - CLI 参数解析按命令 token 定位操作数，不依赖各后端注入的运行时前缀；无参数或缺少操作数时打印 usage 并以退出码 2 结束（回归样本见 `src/cli_args_test.mbt`）。
+- JSON 检查报告 API：`report_json(bytes)` 一次返回 `ok` / `check` / `format` / 结构计数 / `digest` / `markdown` / `losses`，供 Web 前端与 CI 集成直接使用；拒绝包时输出干净的错误原因，不泄露编译器源码位置。
 - 对现代版 `content.json` 生成规范化 SHA-256：
   - 对象键按 UTF-16 code unit 排序；
   - 字符串按 JSON 规则转义，保留 Unicode；
@@ -91,20 +92,54 @@ diff: 5 change(s)
 
 恶意样本 `fixtures/invalid/traversal.xmind` 的 `check` 会以非零退出并提示 `parent-directory segment`。
 
-一键离线演示：`bash scripts/demo.sh`；输出留档见 `docs/demo-output.txt`。
+一键离线演示：`bash scripts/demo.sh`；输出留档见 `docs/demo-output.txt`（CI 会逐字节比对两者一致）。
+
+## 浏览器示例（wasm-gc，最小 Web Demo）
+
+`web/xmind-codec.wasm` 为编译产物（约 221 KB，**零外部 import**），不入库；一条命令即可从源码构建并启动本地静态服务：
+
+```bash
+bash scripts/build-web.sh
+python3 -m http.server 8765 -d web
+# 浏览器打开 http://localhost:8765/
+```
+
+页面能力（纯本地浏览器运行，不上传文件）：
+
+- 一键切换 7 个内置离线样本：现代 JSON 基线、STORED 重打包、键序反转、修改标题、旧版 `content.xml`、关系/边界/概要、`../` 路径逃逸攻击包；
+- 实时查看 `check` 通过/拒绝状态、格式、ZIP 成员数、主题结构、内容指纹（SHA-256）、Markdown 导出与 `# LOSS:` 丢失报告；
+- 支持选择或拖拽自己的 `.xmind` 文件；Markdown 通过 `textContent` 渲染，避免不可信标题注入 HTML；
+- 浏览器需支持 Wasm-GC（Chrome/Edge 119+、Firefox 120+、Safari 18.2+ 等现代版本）。`file://` 直接双击会被浏览器拦截 wasm 加载，请用上方的 `http.server`。
+
+从源码重新构建 `.wasm` 与运行自动化测试：
+
+```bash
+bash scripts/build-web.sh   # moon build --target wasm-gc --release 并生成 web/xmind-codec.wasm
+bash scripts/test-web.sh    # 需要 Node.js >= 22 与 Chrome/Chromium：跑 wasm 直测 + 无头浏览器端到端测试
+```
+
+`test-web.sh` 覆盖：零外部 import 断言、7 个内置样本结果断言、指纹不变量与状态隔离、空输入/垃圾字节边界、7 个按钮点击、文件选择上传、拖拽投放拒绝路径、页面零未捕获异常、Markdown 纯文本防注入检查。
+
+## 持续集成
+
+`.github/workflows/ci.yml` 包含两个 job：
+
+- `check (ubuntu-latest / macos-latest / windows-latest)`：`moon check --deny-warn`、`moon build --target all --deny-warn`、`moon build --target wasm-gc --release --deny-warn`、`moon fmt --check`、`moon test --target all --deny-warn`、`moon test --target all --release --deny-warn`、`git diff --check`；
+- `web-demo (ubuntu-latest)`：链接检查、代码行数统计、内置 Web 样本与 fixtures 一致性检查（`make_web_samples.py --check`）、`demo.sh` 输出逐字节比对、`scripts/test-web.sh` 真实 Chrome 端到端测试。
 
 ## 已验证事实（2026-12-12 初测，2026-12-27 rc3 复核）
 
 - 4 个现代样本的 MoonBit 指纹与 Python `json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False)` + SHA-256 参考实现逐字节一致。
 - 同一 `content.json` 分别用 DEFLATE level 1/9、STORED、增加一个 `metadata.json` 成员、反转 JSON 对象键序重新打包，指纹均为 `e146142bf5c03df7a5e814ba48d4a693513367300ca30b1ae067ae54a4b64b22`。
 - 改一个根主题标题后，指纹变为 `f7039b6fb6d4fcb9fb2d546c41422ffbf7c75d59b2734757742a39c1ec087123`。
-- `moon test --target js`：47/47 通过。
-- 当前非测试源码 2,816 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,304 行**（2026-12-12）。
+- `moon test --target all --deny-warn`：wasm / wasm-gc / js / native 四个后端均 **53/53** 通过；`moon test --target all --release --deny-warn` 四后端同样 **53/53** 通过（2026-12-28 实测）。
+- 当前非测试源码 3,011 行（含注释/空行）；按「去空行、去注释、不含 `*_test.mbt`」严格口径为 **2,459 行**（2026-12-28，`scripts/stats.py`）。
 - `real-app-fixture.xmind` 解析为 1 个 sheet、6 个 topic、depth 2；`metadata.xmind` 的 notes/labels/markers/href 均可读取。
 - 旧版 `demo.xmind` 解析为 2 个 sheet、15 个 topic、depth 4、1 条 relationship；`check` 输出 `check: PASS format=content.xml`。
 - 关系/边界样本 `modern-relations.xmind` 解析为 6 个 topic、1 条 relationship、1 个 boundary、1 个 summary；Markdown 往返后结构与元数据保持。
 - 真实现代样本 `real-app-fixture.xmind` 含 `content.json` + 占位 `content.xml` + `metadata.json` + `manifest.json` + 缩略图，`metadata.json` 记录 creator `Vana 26.02.04171`；旧版 `demo.xmind` 只含 `content.xml`、`styles.xml`、`comments.xml`，`content.xml` 为 xmap 2.0。
 - 2026-12-27 在 `moonc v1.0.0-rc3+59b6157b9` 下复核：`moon check` / `moon build --target js` / `moon fmt --check` / `moon test --target js`（47/47）全部通过，`scripts/demo.sh` 输出与 `docs/demo-output.txt` 逐字节一致；`moon test --target all` 在 wasm / wasm-gc / js / native 四个后端均为 47/47。
+- 2026-12-28 补强复核：新增 `report_json` API（`src/report.mbt`，含 6 条单元测试）与 `wasm-gc` 最小 Web 示例（`src/cmd/wasm`、`web/`）；本地在 `moonc v1.0.0-rc3+59b6157b9` 下通过 `moon check --deny-warn`、`moon build --target all --deny-warn`、`moon fmt --check`、四后端 debug 与 release 测试（各 53/53）、`bash scripts/verify.sh`、`bash scripts/test-web.sh`（Node 直测 + 本机 Chromium 146 无头浏览器端到端实测，截图人工复核）；CI 扩展为 Ubuntu/macOS/Windows 三系统矩阵 + `web-demo` 浏览器测试 job，实时结果见顶部 CI 徽章。
 
 ## 材料
 
@@ -118,7 +153,8 @@ diff: 5 change(s)
 - [事实卡片](docs/FACTS.md)：给申报人写正文用，列出可写/不可写/待确认。
 - [提交前检查清单](docs/FINAL-CHECKLIST.md)：发布前逐项检查。
 - [报名表清单](docs/REGISTRATION.md)：字段、敏感信息边界、申报书硬要求。
-- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,304 行、测试 47/47。
+- 浏览器示例：`web/`（预编译 `wasm-gc` + 7 个内置样本 + 文件选择/拖拽），测试入口 `scripts/test-web.sh`。
+- 数字统一由 `python scripts/stats.py` 生成；当前有效非测试源码 2,459 行、测试 53/53。
 
 ## 已知限制
 
@@ -129,6 +165,7 @@ diff: 5 change(s)
 - 主题嵌套上限为 512 层；现代 JSON 与旧版 XML 都返回可读错误，`fixtures/invalid/legacy-deep-2000.xmind` 覆盖 2,000 层旧版 XML。
 - 解压体积按**真实解出长度**与 CRC-32 校验，不采信头部声明值；但所依赖的解压库没有带输出上限的流式接口，篡改声明值的恶意包会先完整解压再被拒绝，其内存占用取决于真实大小（实测 48,726 字节的样本先膨胀到 50,000,000 字节，约 2.5 秒返回错误、退出码 1）。
 - 兼容性结论基于有限样本，不声称覆盖所有 XMind 版本。
+- 浏览器示例需要支持 Wasm-GC 的现代浏览器，并通过本地 HTTP 服务访问（非 `file://`）；只调用现有只读解析能力，不在浏览器里写回 `.xmind`。
 
 ## 样本与许可证
 
@@ -142,3 +179,4 @@ diff: 5 change(s)
 4. ✅ 旧版 `content.xml` 结构化解析（基础版）。
 5. ✅ 关系/边界/概要与 Markdown 往返丢失报告。
 6. 真实样本兼容矩阵、✅ CI 实际运行、证据索引。
+7. ✅ 多系统 CI（三系统矩阵 + all-target debug/release 测试）与最小 `wasm-gc` 浏览器示例。

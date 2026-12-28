@@ -18,10 +18,11 @@
 
 ```bash
 python3 scripts/stats.py
-moon test --target js --deny-warn
-bash scripts/demo.sh
+bash scripts/verify.sh
+bash scripts/test-web.sh
 ```
 
-- 当前有效非测试源码：**2,304 行**（原始 2,816；去空行/注释，不含测试）。
-- 测试：**47/47**。
+- 当前有效非测试源码：**2,459 行**（原始 3,011；去空行/注释，不含测试）。
+- 测试：**53/53**（四后端 debug/release 均通过）。
+- 可运行示例：5 条 CLI 命令、`scripts/demo.sh`、`web/` 最小 `wasm-gc` 浏览器示例（见仓库 `README.md` 浏览器示例一节）。
 - 代码证据提交：当前分支 HEAD；最新提交以 GitHub 仓库为准。
