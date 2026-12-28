@@ -54,6 +54,32 @@ def expect(cond: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def collect_payload_fields(content: object) -> dict[str, object]:
+    """Snapshot rich notes / marker objects by topic path for fidelity checks."""
+    snapshot: dict[str, object] = {}
+
+    def walk_topic(topic: object, path: str) -> None:
+        if not isinstance(topic, dict):
+            return
+        if "notes" in topic:
+            snapshot[f"{path}/notes"] = topic["notes"]
+        if "markers" in topic:
+            snapshot[f"{path}/markers"] = topic["markers"]
+        children = topic.get("children")
+        if isinstance(children, dict):
+            for section in ("attached", "detached", "summary"):
+                items = children.get(section)
+                if isinstance(items, list):
+                    for index, child in enumerate(items):
+                        walk_topic(child, f"{path}/{section}[{index}]")
+
+    if isinstance(content, list):
+        for index, sheet in enumerate(content):
+            if isinstance(sheet, dict) and isinstance(sheet.get("rootTopic"), dict):
+                walk_topic(sheet["rootTopic"], f"sheet[{index}].root")
+    return snapshot
+
+
 def main() -> int:
     moon = shutil.which("moon") or str(Path.home() / ".moon/bin/moon")
     subprocess.run(
@@ -152,6 +178,15 @@ def main() -> int:
                     )
                     expect(isinstance(content[0], dict) and "rootTopic" in content[0],
                            f"{slug}: first sheet missing rootTopic")
+                    if entry["format"] == "content.json":
+                        with zipfile.ZipFile(src) as zsrc:
+                            source_content = json.loads(zsrc.read("content.json").decode("utf-8"))
+                        src_payload = collect_payload_fields(source_content)
+                        out_payload = collect_payload_fields(content)
+                        expect(
+                            src_payload == out_payload,
+                            f"{slug}: rich notes or marker attributes changed during export",
+                        )
 
                 p_diff = run_cli(["diff", str(src), str(out1)])
                 expect(

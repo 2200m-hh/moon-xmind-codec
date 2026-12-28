@@ -307,7 +307,72 @@ def main() -> int:
         expect("r1" in p_lint.stdout and "ghost" in p_lint.stdout, p_lint.stdout)
         expect("src/" not in p_lint.stdout and "FAILED:" not in p_lint.stdout, p_lint.stdout)
 
-    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, asset preservation, semantic lint, python zipfile)")
+        # 9. Machine-readable diff/lint output and completeness for ordering / rich notes.
+        p_json = run_cli(["diff", "--json", "fixtures/modern/minimal.xmind", "fixtures/generated/minimal-reordered.xmind"])
+        expect(p_json.returncode == 0, p_json.stdout + p_json.stderr)
+        payload = json.loads(p_json.stdout)
+        expect(payload == {"identical": True, "count": 0, "changes": []}, p_json.stdout)
+
+        p_json = run_cli(["diff", "fixtures/modern/minimal.xmind", "--json", "fixtures/generated/minimal-diff.xmind"])
+        expect(p_json.returncode == 1, f"diff expected exit 1, got {p_json.returncode}: {p_json.stdout}")
+        expect(p_json.stderr == "", f"diff wrote stderr: {p_json.stderr!r}")
+        payload = json.loads(p_json.stdout)
+        expect(payload["identical"] is False and payload["count"] == 5, p_json.stdout)
+        expect(len(payload["changes"]) == 5, p_json.stdout)
+        expect({c["entity"] for c in payload["changes"]} == {"topic", "relationship"}, p_json.stdout)
+        notes_change = next(c for c in payload["changes"] if c["field"] == "notes")
+        expect(notes_change["topicId"] == "topic-q2" and notes_change["kind"] == "change", p_json.stdout)
+
+        # Reordering siblings is a real change, not "identical".
+        left_pkg = tmp / "order-left.xmind"
+        right_pkg = tmp / "order-right.xmind"
+        with zipfile.ZipFile(left_pkg, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content.json", json.dumps([{
+                "id": "s", "title": "S",
+                "rootTopic": {"id": "r", "title": "R", "children": {"attached": [
+                    {"id": "a", "title": "A"}, {"id": "b", "title": "B"}]}},
+            }]))
+        with zipfile.ZipFile(right_pkg, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content.json", json.dumps([{
+                "id": "s", "title": "S",
+                "rootTopic": {"id": "r", "title": "R", "children": {"attached": [
+                    {"id": "b", "title": "B"}, {"id": "a", "title": "A"}]}},
+            }]))
+        p_order = run_cli(["diff", "--json", str(left_pkg), str(right_pkg)])
+        expect(p_order.returncode == 1, p_order.stdout)
+        order_payload = json.loads(p_order.stdout)
+        expect(order_payload["count"] == 1, p_order.stdout)
+        expect(order_payload["changes"][0]["field"] == "child order", p_order.stdout)
+
+        # Rich-note payload changes are visible even when plain text matches.
+        rich_left = tmp / "rich-left.xmind"
+        rich_right = tmp / "rich-right.xmind"
+        for path, html in [(rich_left, "<b>hello</b>"), (rich_right, "<i>hello</i>")]:
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("content.json", json.dumps([{
+                    "id": "s", "title": "S",
+                    "rootTopic": {"id": "r", "title": "R", "notes": {
+                        "plain": {"content": "hello"}, "realHTML": {"content": html}}},
+                }]))
+        p_rich = run_cli(["diff", "--json", str(rich_left), str(rich_right)])
+        expect(p_rich.returncode == 1, p_rich.stdout)
+        rich_payload = json.loads(p_rich.stdout)
+        expect(rich_payload["count"] == 1, p_rich.stdout)
+        expect(rich_payload["changes"][0]["field"] == "notes.realHTML.content", p_rich.stdout)
+        p_rich_text = run_cli(["diff", str(rich_left), str(rich_right)])
+        expect("notes.realHTML.content" in p_rich_text.stdout, p_rich_text.stdout)
+
+        # --json also covers lint, including clean and failing packages.
+        p_lint_json = run_cli(["lint", "--json", str(bad_lint)])
+        expect(p_lint_json.returncode == 1, p_lint_json.stdout)
+        lint_payload = json.loads(p_lint_json.stdout)
+        expect(lint_payload["ok"] is False and lint_payload["errors"] == 1, p_lint_json.stdout)
+        expect(lint_payload["issues"][0]["code"] == "dangling-relationship", p_lint_json.stdout)
+        p_lint_clean = run_cli(["lint", "--json", "fixtures/generated/modern-relations.xmind"])
+        expect(p_lint_clean.returncode == 0, p_lint_clean.stdout)
+        expect(json.loads(p_lint_clean.stdout)["ok"] is True, p_lint_clean.stdout)
+
+    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, asset preservation, semantic lint, diff/lint --json, rich-note fidelity, python zipfile)")
     return 0
 
 

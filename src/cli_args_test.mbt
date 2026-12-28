@@ -73,3 +73,23 @@ test "lint needs one operand" {
   assert_eq(@moon-xmind-codec.operand_at(full, i, 1), "a.xmind")
   assert_eq(@moon-xmind-codec.has_operands(["lint"], 0, "lint"), false)
 }
+
+///|
+test "flags are skipped when resolving operands" {
+  let argv = ["node", "cmd.js", "diff", "--json", "a.xmind", "b.xmind"]
+  let i = @moon-xmind-codec.command_index(argv)
+  assert_eq(i, 2)
+  assert_eq(@moon-xmind-codec.has_flag(argv, "--json"), true)
+  assert_eq(@moon-xmind-codec.has_flag(argv, "--yaml"), false)
+  assert_eq(@moon-xmind-codec.has_operands(argv, i, "diff"), true)
+  assert_eq(@moon-xmind-codec.operand_at(argv, i, 1), "a.xmind")
+  assert_eq(@moon-xmind-codec.operand_at(argv, i, 2), "b.xmind")
+  let flag_only = ["node", "cmd.js", "diff", "--json"]
+  let fi = @moon-xmind-codec.command_index(flag_only)
+  assert_eq(@moon-xmind-codec.has_operands(flag_only, fi, "diff"), false)
+  assert_eq(@moon-xmind-codec.operand_at(flag_only, fi, 1), "")
+  let middle = ["lint", "a.xmind", "--json"]
+  let mi = @moon-xmind-codec.command_index(middle)
+  assert_eq(@moon-xmind-codec.has_operands(middle, mi, "lint"), true)
+  assert_eq(@moon-xmind-codec.operand_at(middle, mi, 1), "a.xmind")
+}

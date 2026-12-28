@@ -54,6 +54,92 @@ fn json_string_array(items : Array[String]) -> @json.Json {
 }
 
 ///|
+/// Plain-text notes value in XMind's modern JSON shape.
+fn plain_notes_json(text : String) -> @json.Json {
+  let plain : Map[String, @json.Json] = Map([])
+  plain.set("content", @json.Json::string(text))
+  let notes : Map[String, @json.Json] = Map([])
+  notes.set("plain", @json.Json::object(plain))
+  @json.Json::object(notes)
+}
+
+///|
+/// Preserve a topic's original rich notes payload (`realHTML`, `html`, `ops`,
+/// or extra `plain` keys) while its plain text is unchanged. XMind keeps
+/// formatting in these sibling fields; rebuilding `notes` from `plain` alone
+/// would silently discard rich text on every re-export. Once the plain text is
+/// edited, stale rich markup no longer matches it, so a plain-only payload is
+/// written instead.
+fn preserved_notes_json(raw_notes : @json.Json?, text : String) -> @json.Json {
+  match raw_notes {
+    Some(@json.Object(note_map)) =>
+      match note_map.get("plain") {
+        Some(@json.Object(plain)) =>
+          match plain.get("content") {
+            Some(@json.String(previous)) =>
+              if previous == text {
+                @json.Json::object(note_map)
+              } else {
+                plain_notes_json(text)
+              }
+            _ => plain_notes_json(text)
+          }
+        _ => plain_notes_json(text)
+      }
+    _ => plain_notes_json(text)
+  }
+}
+
+///|
+fn raw_marker_id(item : @json.Json) -> String? {
+  match item {
+    @json.Object(map) =>
+      match map.get("markerId") {
+        Some(@json.String(value)) => Some(value)
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
+/// Rebuild marker objects from the current marker id list, reusing the raw
+/// object with the same `markerId` (not the same array index). Unknown marker
+/// attributes such as colors survive reordering, and changing marker ids no
+/// longer leaks attributes from whichever raw marker happened to share an index.
+fn marker_items_json(
+  markers : Array[String],
+  raw_markers : @json.Json?,
+) -> @json.Json {
+  let raw_items = match raw_markers {
+    Some(@json.Array(items)) => items
+    _ => []
+  }
+  let used : Map[Int32, Bool] = Map([])
+  let result : Array[@json.Json] = []
+  for marker_id in markers {
+    let mut found = -1
+    for i = 0; i < raw_items.length(); i = i + 1 {
+      if found < 0 && used.get(i) is None {
+        match raw_marker_id(raw_items[i]) {
+          Some(existing) => if existing == marker_id { found = i }
+          None => ()
+        }
+      }
+    }
+    let entry : Map[String, @json.Json] = if found >= 0 {
+      used.set(found, true)
+      json_object_copy(raw_items[found])
+    } else {
+      Map([])
+    }
+    entry.set("markerId", @json.Json::string(marker_id))
+    result.push(@json.Json::object(entry))
+  }
+  @json.Json::array(result)
+}
+
+///|
 fn topic_child_list_json(
   children : Array[Topic],
   seed_prefix : String,
@@ -113,13 +199,8 @@ fn topic_to_content_value(
   set_stable_id(map, topic.id(), seed)
   map.set("title", @json.Json::string(topic.title()))
   match topic.notes() {
-    Some(text) if text != "" => {
-      let plain : Map[String, @json.Json] = Map([])
-      plain.set("content", @json.Json::string(text))
-      let notes : Map[String, @json.Json] = Map([])
-      notes.set("plain", @json.Json::object(plain))
-      map.set("notes", @json.Json::object(notes))
-    }
+    Some(text) if text != "" =>
+      map.set("notes", preserved_notes_json(map.get("notes"), text))
     _ => map.remove("notes")
   }
   match topic.href() {
@@ -132,21 +213,7 @@ fn topic_to_content_value(
     map.remove("labels")
   }
   if topic.markers().length() > 0 {
-    let raw_markers = match map.get("markers") {
-      Some(@json.Array(items)) => items
-      _ => []
-    }
-    let marker_items : Array[@json.Json] = []
-    for i = 0; i < topic.markers().length(); i = i + 1 {
-      let entry : Map[String, @json.Json] = if i < raw_markers.length() {
-        json_object_copy(raw_markers[i])
-      } else {
-        Map([])
-      }
-      entry.set("markerId", @json.Json::string(topic.markers()[i]))
-      marker_items.push(@json.Json::object(entry))
-    }
-    map.set("markers", @json.Json::array(marker_items))
+    map.set("markers", marker_items_json(topic.markers(), map.get("markers")))
   } else {
     map.remove("markers")
   }

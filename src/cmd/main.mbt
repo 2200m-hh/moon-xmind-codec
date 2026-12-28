@@ -3,7 +3,8 @@ fn usage_and_exit() -> Unit {
   println(
     "usage: moon-xmind-codec <inspect|fingerprint|check|markdown|lint> <file.xmind>",
   )
-  println("       moon-xmind-codec diff <left.xmind> <right.xmind>")
+  println("       moon-xmind-codec lint [--json] <file.xmind>")
+  println("       moon-xmind-codec diff [--json] <left.xmind> <right.xmind>")
   println(
     "       moon-xmind-codec export <input.xmind|input.md> <output.xmind>",
   )
@@ -123,6 +124,7 @@ fn main {
     return
   }
   let command = args[index]
+  let json_output = @xmind.has_flag(args, "--json")
   if command == "diff" {
     if !@xmind.has_operands(args, index, command) {
       usage_and_exit()
@@ -147,7 +149,11 @@ fn main {
       }
     }
     let report = @xmind.diff_documents(left, right)
-    println(report.to_string())
+    if json_output {
+      println(report.to_json_string())
+    } else {
+      println(report.to_string())
+    }
     if report.count() > 0 {
       @env.exit(1)
     }
@@ -219,13 +225,21 @@ fn main {
     "lint" =>
       match @xmind.lint_bytes(bytes) {
         Ok(report) => {
-          println(report.to_string())
+          if json_output {
+            println(report.to_json().stringify())
+          } else {
+            println(report.to_string())
+          }
           if !report.is_clean() {
             @env.exit(1)
           }
         }
         Err(message) => {
-          println("error: " + message)
+          if json_output {
+            println(@xmind.lint_json(bytes))
+          } else {
+            println("error: " + message)
+          }
           @env.exit(1)
         }
       }

@@ -535,3 +535,29 @@ test "regression: over-deep nested JSON content is rejected cleanly" {
     }
   }
 }
+
+///|
+test "property: serialization differences are always reported by diff" {
+  let seeds : Array[UInt64] = [
+    11UL, 101UL, 20261228UL, 0xABCDEFUL, 0x1234UL, 0xF0F0UL,
+  ]
+  for base_seed in seeds {
+    for round = 0; round < 4; round = round + 1 {
+      let seed_a = base_seed + round.to_uint64() * 0x9E3779B97F4A7C15UL
+      let seed_b = seed_a + 0xBF58476D1CE4E5B9UL
+      let a = prop_gen_document(seed_a, true)
+      let b = prop_gen_document(seed_b, true)
+      if a.to_xmind_json() != b.to_xmind_json() {
+        assert_true(@moon-xmind-codec.diff_documents(a, b).count() > 0)
+      }
+      assert_eq(@moon-xmind-codec.diff_documents(a, a).count(), 0)
+      let sheet = a.sheets()[0]
+      let changed = sheet.with_root(
+        sheet.root().with_title(sheet.root().title() + "!"),
+      )
+      let mutated = @moon-xmind-codec.new_document([changed])
+      assert_true(a.to_xmind_json() != mutated.to_xmind_json())
+      assert_true(@moon-xmind-codec.diff_documents(a, mutated).count() > 0)
+    }
+  }
+}

@@ -31,9 +31,16 @@ pub fn command_index(args : Array[String]) -> Int32 {
 }
 
 ///|
+/// Flags start with `--` (currently `--json`). They are never counted as
+/// operands, so `diff --json left.xmind right.xmind` works on every backend.
+pub fn has_flag(args : Array[String], flag : String) -> Bool {
+  args.contains(flag)
+}
+
+///|
 /// Return true when `args` contains a usable command together with the
-/// operands that command requires (`diff` and `export` need two paths,
-/// others need one).
+/// operands that command requires (`diff`/`export`/`fix` need two paths,
+/// others need one). Flags such as `--json` are skipped.
 pub fn has_operands(
   args : Array[String],
   index : Int32,
@@ -47,21 +54,35 @@ pub fn has_operands(
   } else {
     1
   }
-  args.length() >= index + 1 + needed
+  let mut count = 0
+  for i = index + 1; i < args.length(); i = i + 1 {
+    if !args[i].has_prefix("--") {
+      count = count + 1
+    }
+  }
+  count >= needed
 }
 
 ///|
-/// Resolve the operand at `offset` past the command token. Returns "" when no
-/// command was found, in which case callers must print usage instead of
-/// treating the empty string as a file path.
+/// Resolve the `offset`-th non-flag operand past the command token. Returns
+/// "" when no command was found or the operand is missing, in which case
+/// callers must print usage instead of treating "" as a file path.
 pub fn operand_at(
   args : Array[String],
   index : Int32,
   offset : Int32,
 ) -> String {
   if index < 0 {
-    ""
-  } else {
-    args[index + offset]
+    return ""
   }
+  let mut seen = 0
+  for i = index + 1; i < args.length(); i = i + 1 {
+    if !args[i].has_prefix("--") {
+      seen = seen + 1
+      if seen == offset {
+        return args[i]
+      }
+    }
+  }
+  ""
 }

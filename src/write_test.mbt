@@ -377,3 +377,99 @@ test "resource members survive conversion and preserving edits" {
   )
   assert_eq(@moon-xmind-codec.load_bytes(minimal_out).member_count(), 3)
 }
+
+///|
+test "rich notes and marker attributes survive edits, and marker lookup is by id" {
+  let content =
+    #|[{"id":"s","title":"S","theme":{"id":"style-a"},"rootTopic":{"id":"r","title":"R","notes":{"plain":{"content":"hello"},"realHTML":{"content":"<b>hello</b>"}},"markers":[{"markerId":"priority-1","color":"#f00"},{"markerId":"star","shape":"star"}],"children":{"attached":[{"id":"c","title":"C"}]}}}]
+  let doc = @moon-xmind-codec.parse_document(content).unwrap()
+  let root = doc.sheets()[0].root()
+  let direct = @moon-xmind-codec.document_to_xmind_bytes(doc).unwrap()
+  let direct_text = @moon-xmind-codec.load_document(direct)
+    .unwrap()
+    .to_xmind_json()
+  assert_true(
+    direct_text.contains("\"realHTML\":{\"content\":\"<b>hello</b>\"}"),
+  )
+  assert_true(direct_text.contains("\"color\":\"#f00\""))
+  assert_true(direct_text.contains("\"shape\":\"star\""))
+  // Editing a title (a rebuild through the Builder) keeps the rich notes payload.
+  let renamed_sheet = doc.sheets()[0].with_root(root.with_title("R2"))
+  let renamed_doc = @moon-xmind-codec.new_document([renamed_sheet])
+  let renamed_bytes = @moon-xmind-codec.document_to_xmind_bytes(renamed_doc).unwrap()
+  let renamed_text = @moon-xmind-codec.load_document(renamed_bytes)
+    .unwrap()
+    .to_xmind_json()
+  assert_true(
+    renamed_text.contains("\"realHTML\":{\"content\":\"<b>hello</b>\"}"),
+  )
+  // Changing plain text invalidates stale rich markup: plain-only is written.
+  let edited_sheet = doc.sheets()[0].with_root(root.with_notes("changed"))
+  let edited_doc = @moon-xmind-codec.new_document([edited_sheet])
+  let edited_text = @moon-xmind-codec.load_document(
+      @moon-xmind-codec.document_to_xmind_bytes(edited_doc).unwrap(),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_false(edited_text.contains("realHTML"))
+  assert_true(edited_text.contains("\"content\":\"changed\""))
+  // Reordering markers preserves attributes attached to each markerId, and
+  // dropping priority-1 does not leak its color onto star.
+  let reordered_sheet = doc.sheets()[0].with_root(
+    root.with_markers(["star", "priority-1"]),
+  )
+  let reordered_doc = @moon-xmind-codec.new_document([reordered_sheet])
+  let reordered_text = @moon-xmind-codec.load_document(
+      @moon-xmind-codec.document_to_xmind_bytes(reordered_doc).unwrap(),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_true(reordered_text.contains("\"color\":\"#f00\""))
+  assert_true(reordered_text.contains("\"shape\":\"star\""))
+  let star_only_sheet = doc.sheets()[0].with_root(root.with_markers(["star"]))
+  let star_only_doc = @moon-xmind-codec.new_document([star_only_sheet])
+  let star_text = @moon-xmind-codec.load_document(
+      @moon-xmind-codec.document_to_xmind_bytes(star_only_doc).unwrap(),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_true(star_text.contains("\"shape\":\"star\""))
+  assert_false(star_text.contains("#f00"))
+}
+
+///|
+test "rich notes survive deterministic auto-fix and real corpus export" {
+  let broken =
+    #|[{"id":"s","title":"S","rootTopic":{"id":"r","title":"R","notes":{"plain":{"content":"hello"},"ops":{"ops":[{"insert":"hello"}]}},"children":{"attached":[{"id":"a","title":"A"},{"id":"a","title":"Dup"}]}}}]
+  let broken_bytes = @moon-xmind-codec.document_to_xmind_bytes(
+    @moon-xmind-codec.parse_document(broken).unwrap(),
+  ).unwrap()
+  let fixed = match @moon-xmind-codec.fix_xmind_bytes(broken_bytes) {
+    Ok(value) => value
+    Err(message) => fail("fix failed: " + message)
+  }
+  let fixed_text = @moon-xmind-codec.load_document(fixed.0)
+    .unwrap()
+    .to_xmind_json()
+  assert_true(fixed_text.contains("\"ops\":{\"ops\":[{\"insert\":\"hello\"}]}"))
+  let corpus = @fs.read_file_to_bytes("fixtures/corpus/xmindparser-2026.xmind")
+  let corpus_doc = write_unwrap_doc(@moon-xmind-codec.load_document(corpus))
+  let exported = write_unwrap_bytes(
+    @moon-xmind-codec.convert_xmind_bytes(corpus),
+  )
+  let exported_text = @moon-xmind-codec.load_document(exported)
+    .unwrap()
+    .to_xmind_json()
+  assert_true(
+    exported_text.contains(
+      "\"realHTML\":{\"content\":\"<div>hello<br><br></div>\"}",
+    ),
+  )
+  assert_eq(
+    @moon-xmind-codec.diff_documents(
+      corpus_doc,
+      @moon-xmind-codec.load_document(exported).unwrap(),
+    ).count(),
+    0,
+  )
+}

@@ -44,12 +44,12 @@
 - **主题嵌套**：现代 JSON、旧版 XML 与 Markdown 导入共用 512 层上限；超限返回错误，不进入递归转换。
 - **Markdown 导出/导入**：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；支持 summary 子主题（`@role: summary`）、嵌套 detached（`@role: detached`）、根级 detached（`## Detached`）、多行/反斜杠备注转义；导出只对未知 JSON 字段等真正未表示的键打印 `# LOSS:`。
 - **语义 Linter**：`lint_document` / `lint_bytes` / `lint_json` 与 CLI `lint`；Error 规则为 `duplicate-sheet-id` / `duplicate-topic-id` / `duplicate-relationship-id` / `dangling-relationship` / `dangling-summary-topic` / `invalid-boundary-range` / `invalid-summary-range`，Warning 规则为 `empty-title` / `duplicate-label`；`is_clean()` 只看 Error；报告含 sheet、topicId、path 与可读 message。
-- **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 核心成员为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。
+- **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 核心成员为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。富文本备注 `notes.realHTML` / `html` / `ops` 在纯文本 `plain.content` 未变时原样保留（纯文本编辑后写 plain-only）；marker 对象按 `markerId` 复用，重排/删除 marker 不泄漏旧属性。
 - **资源保留写回**：`convert_xmind_bytes` 与 `Document::to_xmind_bytes_preserving(original)` 从原包保留 `resources/`、`Thumbnails/`、`attachments/` 二进制资源成员（坏资产跳过），并以固定时间戳 DEFLATE 写入，同时登记在 `manifest.json` 的 `file-entries`；`to_xmind_bytes` 只写 3 个核心成员。
 - **不可变 Builder**：`new_topic` / `with_*` / `add_child` / `add_detached` / `add_summary_child` / `add_boundary` / `add_summary` / `new_sheet` / `Sheet::add_relationship` / `new_document`，不修改原值并同步 `raw`。
-- **`diff`**：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
+- **`diff`（序列化完整性）**：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；检测子主题兄弟顺序、画布顺序、关系顺序、边界/概要字段（`title` / `range` / `topicId`）、未知 `raw` JSON 字段（含 `theme` / `style` 递归字段）、富文本备注 payload（`notes.realHTML` / `html` / `ops`）与 marker 额外属性；人类可读输出兼容旧行格式，`DiffReport::entries()` / `to_json_string()` 与 CLI `diff --json` 提供结构化条目（`kind/entity/sheet/topicId/path/field/before/after`）；无差异退出 0，有差异退出 1。`lint --json` 输出 `{ok,errors,warnings,issues:[...]}`。
 - **`report_json`**：返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `lint` / `tree`（`lint` 结构 `{ok,errors,warnings,issues:[...]}`，坏包为 `{ok:false,error}`；`tree` 每画布 `id`、`title`、`root`、`relationships`；主题树含 `id/title/notes?/labels?/markers?/href?/boundaries?/summaries?/children/detached?/summaryChildren?`）。
-- **浏览器演示**：`wasm-gc` 零外部 import，11 个导出（读入/分析/报告 + 当前文档导出 + Markdown 导出 + 导出/错误字节读取）；均衡思维导图工作台（左右分支、折叠/展开、搜索高亮、缩放/适应、边界框、关系弧线/标签）、Lint 面板、节点详情、画布切换、关系列表、浏览器内 `.xmind`（保留资源）与独立 SVG 下载。
+- **浏览器演示**：`wasm-gc` 零外部 import，12 个导出（读入/分析/报告 + 当前文档导出 + Markdown 导出 + 语义修复 + 导出/错误字节读取）；均衡思维导图工作台（左右分支、折叠/展开、搜索高亮、缩放/适应、边界框、关系弧线/标签）、Lint 面板、节点详情、画布切换、关系列表、浏览器内 `.xmind`（保留资源）与独立 SVG 下载。
 
 ### 未支持 / 未验证
 
@@ -59,7 +59,8 @@
 - 数字渲染统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
 - 重复成员名不给出中央目录字节偏移（报错会列出重复的名称）。
 - ZIP64、加密 ZIP、系统性非 UTF-8 文件名、超大文件（> 64 MiB 解压）未覆盖；伪造头部/损坏 Deflate 已通过定向用例与 300 例破坏性 fuzz 验证（0 崩溃、0 源码位置泄露）。
-- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 自动修复为 `0.3.0` 新增能力、Markdown 完整往返与 Web 自动修复为 `0.4.0` 新增能力（均已发布），`fix` 只做确定性保守修复（不自动补空标题，不改写无法无歧义修复的结构损坏）。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.2.0` 已包含语义 Linter、资源保留写回与均衡思维导图工作台能力（`0.1.0` 不含）；`fix` 自动修复为 `0.3.0` 新增能力、Markdown 完整往返与 Web 自动修复为 `0.4.0` 新增能力、序列化完整性 diff / `--json` 与富文本备注/marker 保真写回为 `0.5.0` 新增能力（均已发布）；`fix` 只做确定性保守修复（不自动补空标题，不改写无法无歧义修复的结构损坏）。
+- 富文本备注仅在纯文本 `plain.content` 未变时原样保留；通过 `with_notes` 修改纯文本或从非纯文本摘要重建主题时写回 plain-only（清除旧 `realHTML` / `html` / `ops`），避免富文本与纯文本内容不一致。
 - 自动修复 `fix` 在本仓库 lint 夹具与干净夹具上验证：lint fixture 3 Error + 2 Warning → `fix` 应用 4 项修复 → 0 Error + 1 Warning（仅 `empty-title`），修复后包用独立 Python `zipfile` 校验成员/内容/资源保留，二次 `fix` 字节不变。
 
 ## 4. 复现命令
