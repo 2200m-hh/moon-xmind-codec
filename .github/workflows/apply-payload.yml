@@ -32,7 +32,7 @@ jobs:
           shutil.rmtree(extract_dir, ignore_errors=True)
           with tarfile.open(fileobj=io.BytesIO(tar_bytes)) as tf:
               tf.extractall(extract_dir, filter="data")
-          subprocess.run(["git", "apply", "--whitespace=nowarn", str(extract_dir / "mod.patch")], check=True)
+          subprocess.run(["git", "apply", "--whitespace=nowarn", "--exclude=.github/workflows/ci.yml", str(extract_dir / "mod.patch")], check=True)
           src = extract_dir / "new_files"
           for p in src.rglob("*"):
               if p.is_file():
@@ -47,6 +47,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git status --short | grep -q "workflows" && { echo "::error::WORKFLOWTOUCHED"; git status --short; exit 1; } || true
           git add -A || { echo "::error::ADDFAIL"; exit 1; }
           git commit -m "feat: add xmind write-back, fuzzing, corpus tests and browser tree export" -m "- add native .xmind writer, immutable builder API and CLI export" -m "Assisted-by: LLM" || { echo "::error::COMMITFAIL"; exit 1; }
           OUT=$(git push origin HEAD:main 2>&1) || { B=$(printf '%s' "$OUT" | base64 -w0 | cut -c1-700); echo "::error::PUSHDETAIL:${B}"; exit 1; }

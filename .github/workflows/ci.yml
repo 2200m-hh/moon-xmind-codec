@@ -64,6 +64,12 @@ jobs:
           python3 scripts/check_links.py
           python3 scripts/stats.py
           python3 scripts/make_web_samples.py --check
+      - name: CLI export end-to-end (native .xmind write-back)
+        run: python3 scripts/test_export_cli.py
+      - name: External real-world corpus round-trip (pinned commits + SHA-256)
+        run: |
+          python3 scripts/fetch_corpus.py
+          python3 scripts/test_corpus.py
       - name: Offline CLI demo matches recorded output
         run: |
           bash scripts/demo.sh > "$RUNNER_TEMP/demo-output.txt"
