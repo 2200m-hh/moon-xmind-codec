@@ -4,3 +4,6 @@ _build/
 pkg.generated.mbti
 *.log
 web/xmind-codec.wasm
+fixtures/corpus/
+
+__pycache__/

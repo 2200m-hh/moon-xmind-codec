@@ -1,6 +1,6 @@
 # 三分钟演示脚本
 
-**目标**：让评审在 3 分钟内看到「字节变了但内容没变」「内容变了」「危险包被拒绝」「旧版能读」「往返有边界」。
+**目标**：让评审在 3 分钟内看到「字节变了但内容没变」「内容变了」「危险包被拒绝」「旧版能读」「往返有边界」「旧版/现代版原生写回」，以及「浏览器里可视化主题树并重新导出 `.xmind`」。
 
 **前置**：仓库已 clone；MoonBit 工具链可用；全程离线，不依赖 XMind 安装或网络。
 
@@ -19,8 +19,9 @@ bash scripts/demo.sh
 | 1:10–1:40 | `diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind` | `diff: 5 change(s)`；`- Payment`、`+ Refund`、`+ Q3`、notes、relationship | 指纹只说「变了」；diff 说「哪里变了」，这是从检测到定位的闭环 |
 | 1:40–2:05 | `check fixtures/legacy/demo.xmind` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` | 旧版 xmap 2.0 也能解析；关系也计数 |
 | 2:05–2:25 | `check fixtures/invalid/traversal.xmind` | `check: FAIL ... parent-directory segment`，`exit=1` | 路径逃逸被拒绝，错误可定位，退出码可用于 CI |
-| 2:25–2:55 | `markdown fixtures/generated/modern-relations.xmind` | `@relationship` / `@boundary` / `@summary` + `# LOSS:` | 往返不是「假装无损」；summary child、未知字段明确列为 loss |
-| 2:55–3:00 | 收束 | — | 「读得进、验得出、说得清边界」 |
+| 2:25–2:55 | `markdown fixtures/generated/modern-relations.xmind` | `@relationship` / `@boundary` / `@summary` + `# LOSS: summary child topics are not represented in Markdown` | Markdown 往返不是「假装无损」：确实未表示的节点（summary child）明确列为 loss；根级 detached 已由 `## Detached` 表示，不误报 |
+| 2:55–3:20 | `export fixtures/legacy/demo.xmind <临时文件>` + `check` | `export: PASS format=content.json ... topics=15` + `check: PASS format=content.json sheets=2 topics=15 relationships=1` | 原生 `.xmind` 写回闭环：旧版 `content.xml` 直接重编码为标准现代 `.xmind`（DEFLATE `content.json` + `manifest.json` + `metadata.json`） |
+| 3:20–3:30 | 收束 | — | 「读得进、写得回、验得出、说得清边界」 |
 
 ## 逐条命令与输出
 
@@ -56,8 +57,25 @@ moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
 
 moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
 # # Relations ... @relationship ... @boundary ... @summary ...
-# # LOSS: unknown JSON fields ...
-# # LOSS: summary child topics ...
+# # LOSS: summary child topics are not represented in Markdown
+```
+
+追加第 7 段（脚本内部用 `mktemp -d` 建临时目录并在结束时清理，标准输出不含临时路径）：
+
+```bash
+moon run src/cmd --target js -- export fixtures/legacy/demo.xmind /tmp/converted.xmind
+# export: PASS format=content.json bytes=... sheets=2 topics=15 digest=...
+moon run src/cmd --target js -- check /tmp/converted.xmind
+# check: PASS format=content.json sheets=2 topics=15 relationships=1
+
+# Markdown 也可直接导出为 .xmind：
+printf '# Demo\n- Root\n  - Child\n' > /tmp/demo.md
+moon run src/cmd --target js -- export /tmp/demo.md /tmp/from-md.xmind
+```
+
+```bash
+# CLI 写回独立端到端测试（含 Python zipfile 外部校验、往返零 diff 与错误码断言）：
+python3 scripts/test_export_cli.py
 ```
 
 ## 浏览器 wasm-gc 演示（可选）
@@ -74,6 +92,21 @@ bash scripts/test-web.sh
 ```
 
 讲解要点：前两个样本的指纹都是 `e146142b...64b22`（ZIP 打包方式变了、内容没变）；「改一个标题」变为 `f7039b6f...87123`；「路径逃逸攻击包」在浏览器里同样返回 `check: FAIL unsafe member ../evil.txt: parent-directory segment`。
+
+浏览器互动演示步骤（约 30 秒）：
+
+1. 点击「关系 / 边界 / 概要」：主题树用 SVG 画出 6 个节点，其中概要主题 `◈ Summary of A` 以金色虚线连接；点击节点 `A`，右侧详情显示边界 `Group A · range (0,1)` 与概要 `(0,1) → sum1`，树下方列出本画布关系 `A to B：A → B`。
+2. 点击「旧版 content.xml」：出现 2 个画布标签，切换后主题树节点由 7 个变为 8 个，第二画布显示 `relationship test` 关系。
+3. 点击「备注 / 标签 / 外链」再点 `Payment`：详情显示 notes、标签 `MVP` / `Payments`、标记 `priority-1` / `task-start` 与外链。
+4. 回到「现代 JSON 基线」，点击「导出当前文档 .xmind」下载 `minimal-export.xmind`；在 Markdown 编辑框改动文字后点击「从 Markdown 导出 .xmind」下载 `minimal-edited.xmind`——两个文件都由浏览器内的 wasm-gc 本地重新打包，可重新拖回页面验证。
+
+外部固定语料（可选）：
+
+```bash
+python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
+```
+
+19 个固定 commit 的外部样本（18 有效 + 1 恶意）全部通过 SHA-256 校验；18 个有效样本完成 `check → export → Python zipfile 校验 → diff: identical → 二次导出字节一致`，恶意样本被干净拒绝。
 
 ## 录屏备用（可选）
 

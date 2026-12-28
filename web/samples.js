@@ -49,6 +49,14 @@ globalThis.XMIND_SAMPLES = [
     "base64": "UEsDBBQAAAAIAAAAIVy8f6DF0AAAAOABAAAMAAAAY29udGVudC5qc29uhZE7D4IwFIX/CrmTJpgIIxsuhlXdCEOhVZpAS/oYjOG/e8vLGx3c2nu+c3JuW75AcsjAtkK4gxEdc1IrCzE46TqByoXMjNbupgfZQLb4woTC87VpZceNUAFjzrGmFQiXi4cRQ47nWnvFmZHCfpg6IdDZaD9EATVMPcJkd4yTPYxVDNb3/ZfX9skPimGhdzHpHoHg/VOTVsjREa9CSoWU1HiSEr6n/uusR/qOe4zVuIXVBDrNCmzf0MqB7IXjECkUT4r1HfGSFt85eeR0NIVVb1BLAQIUABQAAAAIAAAAIVy8f6DF0AAAAOABAAAMAAAAAAAAAAAAAACkAQAAAABjb250ZW50Lmpzb25QSwUGAAAAAAEAAQA6AAAA+gAAAAAA"
   },
   {
+    "id": "metadata",
+    "label": "备注 / 标签 / 外链",
+    "filename": "metadata.xmind",
+    "source": "fixtures/modern/metadata.xmind",
+    "note": "展示节点详情：notes、labels、markers、href",
+    "base64": "UEsDBBQAAAAIAMpQtlzlzqngWQEAALUEAAAMAAAAY29udGVudC5qc29ujVNNb8IwDL33V0Q5U9B25B/sMIl9aBfEwWsNjUiazDECNPHf11AorLiISv3Qe/bzs+vMM6V+m1spbUo9VTpWiJyTh9JB0KOWYsMWE/v+Hyfv+dMHUzRcq9LpcILzFHAKHpZpmKIytiSsr3QaFJihqDDpzTtUXUXc1Pt57jT7Nd9uKLHo/dKSAcFGgL3DmnsF+45m96JqzxgFZyc6WDCS8UtzvuYk3tT52ITgiaMqgEp18hYV1KUiXG6a19bTemn9No61qHcQ0INo28I32uR7rl+/ZnrUdRn1QkxwQGukKM45XYMNtokvx6kHMp4M7/OnAf9S6Qe1GeI6jwzEj89GbrVqpp0UK+YQp5MJ7sAFi+PCu8n5r8jLYByscHgZIqUDqHcQpoTRb6jAeFYch3oliqYlt3y1hyptgCoNrAjcUEp/eY9J0mBux9JHFtkQe/k+x7RIeh6yRfYHUEsBAh4DFAAAAAgAylC2XOXOqeBZAQAAtQQAAAwAAAAAAAAAAQAAAKSBAAAAAGNvbnRlbnQuanNvblBLBQYAAAAAAQABADoAAACDAQAAAAA="
+  },
+  {
     "id": "traversal",
     "label": "路径逃逸攻击包",
     "filename": "traversal.xmind",

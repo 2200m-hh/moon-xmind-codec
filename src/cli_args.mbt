@@ -12,7 +12,8 @@ pub fn is_command(value : String) -> Bool {
   value == "fingerprint" ||
   value == "check" ||
   value == "markdown" ||
-  value == "diff"
+  value == "diff" ||
+  value == "export"
 }
 
 ///|
@@ -29,7 +30,8 @@ pub fn command_index(args : Array[String]) -> Int32 {
 
 ///|
 /// Return true when `args` contains a usable command together with the
-/// operands that command requires (`diff` needs two paths, others need one).
+/// operands that command requires (`diff` and `export` need two paths,
+/// others need one).
 pub fn has_operands(
   args : Array[String],
   index : Int32,
@@ -38,7 +40,7 @@ pub fn has_operands(
   if index < 0 {
     return false
   }
-  let needed = if command == "diff" { 2 } else { 1 }
+  let needed = if command == "diff" || command == "export" { 2 } else { 1 }
   args.length() >= index + 1 + needed
 }
 

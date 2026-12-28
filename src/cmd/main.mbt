@@ -4,6 +4,9 @@ fn usage_and_exit() -> Unit {
     "usage: moon-xmind-codec <inspect|fingerprint|check|markdown> <file.xmind>",
   )
   println("       moon-xmind-codec diff <left.xmind> <right.xmind>")
+  println(
+    "       moon-xmind-codec export <input.xmind|input.md> <output.xmind>",
+  )
   @env.exit(2)
 }
 
@@ -21,6 +24,66 @@ fn read_input(path : String) -> Bytes {
     }
   }
   bytes
+}
+
+///|
+fn looks_like_markdown(path : String) -> Bool {
+  let lower = path.to_lower()
+  lower.has_suffix(".md") || lower.has_suffix(".markdown")
+}
+
+///|
+fn exported_package_digest(out_bytes : Bytes) -> String {
+  let info = @xmind.load_bytes(out_bytes) catch { _ => return "error" }
+  @xmind.fingerprint(info) catch {
+    _ => "error"
+  }
+}
+
+///|
+/// Encode `input` into a modern `content.json` `.xmind` written to `output`.
+/// Markdown inputs (`.md` / `.markdown`) are imported with `from_markdown`;
+/// `.xmind` inputs (modern or legacy) are re-emitted as modern packages.
+/// Success output is path-independent so offline demos stay deterministic.
+fn run_export(input_path : String, output_path : String) -> Unit {
+  let bytes = read_input(input_path)
+  let result = if looks_like_markdown(input_path) {
+    let text = @utf8.decode(bytes) catch {
+      _ => {
+        println("error: \{input_path}: input is not valid UTF-8 Markdown")
+        @env.exit(1)
+        return
+      }
+    }
+    @xmind.markdown_to_xmind_bytes(text)
+  } else {
+    @xmind.convert_xmind_bytes(bytes)
+  }
+  let out_bytes = match result {
+    Ok(value) => value
+    Err(message) => {
+      println("error: \{input_path}: " + message)
+      @env.exit(1)
+      return
+    }
+  }
+  @fs.write_bytes_to_file(output_path, out_bytes) catch {
+    _ => {
+      println("error: \{output_path}: cannot write output file")
+      @env.exit(1)
+      return
+    }
+  }
+  match @xmind.load_document(out_bytes) {
+    Ok(document) =>
+      println(
+        "export: PASS format=content.json bytes=\{out_bytes.length()} sheets=\{document.sheets().length()} topics=\{document.topic_count()} digest=\{exported_package_digest(out_bytes)}",
+      )
+    Err(message) => {
+      println("error: internal write verification failed: " + message)
+      @env.exit(1)
+    }
+  }
 }
 
 ///|
@@ -64,6 +127,13 @@ fn main {
   }
   if !@xmind.has_operands(args, index, command) {
     usage_and_exit()
+    return
+  }
+  if command == "export" {
+    run_export(
+      @xmind.operand_at(args, index, 1),
+      @xmind.operand_at(args, index, 2),
+    )
     return
   }
   let path = @xmind.operand_at(args, index, 1)

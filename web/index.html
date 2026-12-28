@@ -14,8 +14,8 @@
           <span id="wasm-badge" class="badge loading">wasm-gc 加载中…</span>
         </div>
         <p class="subtitle">
-          在浏览器里直接读取与校验 <code>.xmind</code>：内容指纹、主题树结构、ZIP 安全检查与 Markdown 导出。
-          全部由 MoonBit 编译的 <code>wasm-gc</code> 模块在本地计算，文件不上传任何服务器。
+          在浏览器里直接读取、校验与导出 <code>.xmind</code>：内容指纹、主题树 SVG 可视化、节点详情、ZIP 安全检查、Markdown 导出，
+          以及由 MoonBit 在本地重新打包的 <code>.xmind</code> 下载。全部由 <code>wasm-gc</code> 模块在本机计算，文件不上传任何服务器。
         </p>
         <p class="links">
           <a href="https://github.com/2200m-hh/moon-xmind-codec" target="_blank" rel="noreferrer">GitHub 仓库</a>
@@ -71,9 +71,58 @@
           <div id="result-check-detail" class="check-detail"></div>
         </div>
 
+        <div class="tree-block">
+          <div class="tree-head">
+            <h3>主题树可视化</h3>
+            <div id="sheet-tabs" class="sheet-tabs" role="tablist" aria-label="画布切换"></div>
+          </div>
+          <div class="tree-layout">
+            <div class="tree-panel">
+              <div id="result-tree" class="tree-wrap" data-state="empty">
+                <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="主题树可视化"></svg>
+              </div>
+              <div class="tree-foot">
+                <div class="tree-legend">
+                  <span><i class="legend-line solid"></i>子主题</span>
+                  <span><i class="legend-line detached"></i>游离主题</span>
+                  <span><i class="legend-line summary"></i>概要主题</span>
+                </div>
+                <p id="tree-truncated" class="muted hidden"></p>
+                <div id="sheet-relations" class="sheet-relations hidden"></div>
+              </div>
+            </div>
+            <aside id="topic-detail" class="topic-detail" aria-live="polite">
+              <h3>节点详情</h3>
+              <p id="topic-detail-empty" class="muted">点击主题树中的节点查看标题、备注、标签、标记、外链与边界。</p>
+              <div id="topic-detail-body" class="topic-detail-body hidden"></div>
+            </aside>
+          </div>
+        </div>
+
+        <div class="export-block">
+          <div class="export-head">
+            <h3>3. 浏览器内导出 .xmind</h3>
+            <p class="muted">
+              由 MoonBit <code>wasm-gc</code> 在本地重新打包为现代 <code>content.json</code> 包（标准 ZIP + DEFLATE），下载文件不经过任何服务器。
+            </p>
+          </div>
+          <div class="export-actions">
+            <button id="export-current" type="button" class="action-btn" disabled>导出当前文档 .xmind</button>
+            <span id="export-status" class="muted" role="status">等待输入</span>
+          </div>
+          <div class="markdown-editor-block">
+            <label class="detail-label" for="markdown-editor">Markdown 编辑（修改后可重新导出 .xmind）</label>
+            <textarea id="markdown-editor" class="markdown-editor" spellcheck="false" rows="8" disabled></textarea>
+            <div class="export-actions">
+              <button id="export-markdown" type="button" class="action-btn" disabled>从 Markdown 导出 .xmind</button>
+              <span id="markdown-export-status" class="muted" role="status">等待输入</span>
+            </div>
+          </div>
+        </div>
+
         <div class="two-col">
           <div class="panel">
-            <h3>Markdown 导出</h3>
+            <h3>Markdown 只读导出</h3>
             <pre id="result-markdown" class="output">—</pre>
           </div>
           <div class="panel">

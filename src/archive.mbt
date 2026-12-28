@@ -42,15 +42,16 @@ fn has_member(archive : @zip.Archive, name : String) -> Bool {
 }
 
 ///|
-/// Decompress a member using a dynamically growing buffer and enforce the
-/// real byte budget, then verify the CRC-32 stored in the ZIP header.
+/// Decompress a member under a hard streaming output budget, then verify the
+/// CRC-32 stored in the ZIP header.
 ///
-/// The bundled zip library allocates its Inflate buffer from the *declared*
-/// uncompressed size with `fixed=true`. A crafted archive can declare a tiny
-/// size while carrying a huge deflate stream; that makes the library abort
-/// with an uncaught panic instead of a validation error. Decompressing into a
-/// dynamic buffer removes the dependency on the declaration: we check the
-/// actual output length and the actual checksum ourselves.
+/// Decoding uses `moonbitlang/core/compress/flate` with `max_output_bytes` set
+/// to `max_single_uncompressed`: the byte budget is checked before each output
+/// chunk is emitted, so a forged header declaring a tiny size (or a compressed
+/// bomb) is stopped during decoding instead of inflating to full size first.
+/// Unlike `bobzhang/zip/deflate`, which calls `panic` on corrupt Huffman codes
+/// (bypassing `catch`), `core/compress/flate` raises catchable `InflateError`
+/// values so malformed packages surface as normal validation errors.
 fn read_member_bytes(file : @member.File, name : String) -> Bytes raise {
   // The library allocates an array from the declared compressed size. A
   // malformed header can make that value negative and throw an uncaught
@@ -63,7 +64,10 @@ fn read_member_bytes(file : @member.File, name : String) -> Bytes raise {
   let raw = file.compressed_bytes_to_bytes()
   let data = match file.compression() {
     Stored => raw
-    Deflate => @deflate.inflate(raw[:])
+    Deflate =>
+      @flate.inflate_exact(raw[:], max_output_bytes=max_single_uncompressed) catch {
+        error => fail("cannot inflate member \{name}: \{error.to_string()}")
+      }
     _ => fail("unsupported compression for member: " + name)
   }
   let size = data.length()
@@ -155,7 +159,9 @@ pub fn fingerprint(info : PackageInfo) -> String raise {
 /// Parse the logical document. Legacy content.xml is projected into the same
 /// Topic tree as modern content.json, so callers share one model.
 pub fn load_document(bytes : Bytes) -> Result[Document, String] {
-  let info = load_bytes(bytes) catch { error => return Err(error.to_string()) }
+  let info = load_bytes(bytes) catch {
+    error => return Err(clean_report_error(error.to_string()))
+  }
   match info.format {
     Json => parse_document(info.content)
     Xml => parse_legacy_document(info.content)

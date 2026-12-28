@@ -2,11 +2,13 @@
 
 import {
   "bobzhang/zip",
-  "bobzhang/zip/deflate",
   "bobzhang/zip/checksum/crc32",
   "bobzhang/zip/member",
+  "bobzhang/zip/file",
   "bobzhang/zip/types/fpath",
+  "bobzhang/zip/types",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/compress/flate",
   "moonbitlang/core/json",
   "gmlewis/sha256",
   "Milky2018/xml",
@@ -15,3 +17,7 @@ import {
 import {
   "moonbitlang/x/fs",
 } for "test"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/compress/flate" ],
+)

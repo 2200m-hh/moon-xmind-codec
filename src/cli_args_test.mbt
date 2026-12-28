@@ -48,3 +48,17 @@ test "diff needs two operands" {
   assert_eq(@moon-xmind-codec.operand_at(two, i, 1), "a.xmind")
   assert_eq(@moon-xmind-codec.operand_at(two, i, 2), "b.xmind")
 }
+
+///|
+test "export needs two operands and resolves paths" {
+  let missing = ["node", "cmd.js", "export", "in.md"]
+  let mi = @moon-xmind-codec.command_index(missing)
+  assert_eq(mi, 2)
+  assert_eq(@moon-xmind-codec.is_command("export"), true)
+  assert_eq(@moon-xmind-codec.has_operands(missing, mi, "export"), false)
+  let full = ["node", "cmd.js", "export", "in.md", "out.xmind"]
+  let fi = @moon-xmind-codec.command_index(full)
+  assert_eq(@moon-xmind-codec.has_operands(full, fi, "export"), true)
+  assert_eq(@moon-xmind-codec.operand_at(full, fi, 1), "in.md")
+  assert_eq(@moon-xmind-codec.operand_at(full, fi, 2), "out.xmind")
+}

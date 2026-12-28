@@ -43,3 +43,10 @@ echo "exit=$?"
 echo
 echo "== 6. Markdown export with explicit loss report =="
 $RUN markdown fixtures/generated/modern-relations.xmind
+
+echo
+echo "== 7. native write-back: legacy content.xml -> modern .xmind =="
+DEMO_TMP="$(mktemp -d "${TMPDIR:-/tmp}/xmind-demo-export.XXXXXX")"
+trap 'rm -rf "$DEMO_TMP"' EXIT
+$RUN export fixtures/legacy/demo.xmind "$DEMO_TMP/converted.xmind"
+$RUN check "$DEMO_TMP/converted.xmind"

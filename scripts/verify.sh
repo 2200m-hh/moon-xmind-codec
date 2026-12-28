@@ -14,6 +14,12 @@ moon test --target all --deny-warn
 python3 scripts/check_links.py
 python3 scripts/stats.py > /dev/null
 python3 scripts/make_web_samples.py --check
+python3 scripts/test_export_cli.py
+if python3 scripts/fetch_corpus.py --check --quiet 2>/dev/null; then
+  python3 scripts/test_corpus.py
+else
+  echo "verify: external corpus not cached; run 'python3 scripts/fetch_corpus.py' to include it"
+fi
 bash scripts/demo.sh > "$TMP_OUT"
 diff -u docs/demo-output.txt "$TMP_OUT"
 git diff --check

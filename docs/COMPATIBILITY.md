@@ -1,63 +1,84 @@
 # 兼容矩阵
 
-**快照日期**：2026-12-08
-**范围**：只覆盖本仓库 `fixtures/` 中列出的样本与派生变体。未列出的 XMind 版本/工具输出**不等于不支持**，但也没有验证过；本项目不宣称「全版本兼容」。
+**更新日期**：2026-12-28
+**范围**：只覆盖本仓库 `fixtures/` 中列出的样本、派生变体，以及 `fixtures/external-corpus.json` 中固定的 19 个外部真实语料。未列出的 XMind 版本/工具输出**不等于不支持**，但也没有验证过；本项目不宣称「全版本兼容」。
 
-## 1. 样本级矩阵
+## 1. 仓库样本级矩阵
 
-| 样本 | 来源/性质 | 格式 | `inspect` | `check` | `markdown` | `fingerprint` | 已验证字段 |
+| 样本 | 来源/性质 | 格式 | `check` | `export`（写回） | `markdown` | `fingerprint` | 已验证字段 |
 |---|---|---|---|---|---|---|---|
-| `real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS：1 sheet / 6 topic / depth 2 | PASS | PASS（有 loss） | PASS | 根主题、5 个子主题、sheet 标题 |
-| `metadata.xmind` | 同上，MIT 夹具 | `content.json` | PASS：1 sheet / 3 topic | PASS | PASS | PASS | notes、labels、markers、href |
-| `multiple-sheets.xmind` | 同上，MIT 夹具 | `content.json` | PASS：2 sheet / 4 topic | PASS | PASS | PASS | 多 sheet、sheet 标题 |
-| `modern-relations.xmind` | 本项目手写合成样本 | `content.json` | PASS：1 sheet / 6 topic / 1 relationship | PASS | PASS（有 loss） | PASS | relationships、boundaries、summaries、summary children |
-| `demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS：2 sheet / 15 topic / depth 4 / 1 relationship | PASS | PASS（有 loss） | PASS（JSON 投影规范化指纹） | sheet、topic、attached/detached、labels、notes、markers、relationships |
-| `minimal-deflate-9.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
-| `minimal-diff.xmind` | 由 `minimal.xmind` 修改：删 Payment、加 Refund/Q3、加 note/relationship | `content.json` | PASS | PASS | PASS | PASS | `diff` 输出 5 处变化；用于演示「变化在哪」 |
-| `invalid/traversal.xmind` | 手工恶意样本 | `content.json` + `../evil.txt` | 拒绝 | **FAIL（设计如此）** | 拒绝 | 拒绝 | 路径逃逸拒绝 |
+| `modern/real-app-fixture.xmind` | XMind 26.02 真实应用包，`ivan-94/xmind-cli` MIT 夹具 | `content.json` + 占位 `content.xml` + metadata/manifest/thumbnail | PASS（1 sheet / 6 topic / depth 2） | PASS（1 sheet / 6 topic，逻辑内容不变） | PASS | PASS | 根主题、5 个子主题、sheet 标题、未知字段保留 |
+| `modern/metadata.xmind` | 同上 | `content.json` | PASS（1 sheet / 3 topic） | PASS（3 topic，指纹不变） | PASS | PASS | notes、labels、markers、href、image 字段（raw 保留） |
+| `modern/multiple-sheets.xmind` | 同上 | `content.json`（2 sheet） | PASS | PASS（2 sheet） | PASS | PASS | 多 sheet、sheet 标题 |
+| `generated/modern-relations.xmind` | 本项目手写合成 | `content.json` | PASS（1 sheet / 6 topic / 1 relationship） | PASS（1 sheet / 6 topic，指纹不变） | PASS（有 `# LOSS: summary child topics...`） | PASS | relationships、boundaries、summaries、summary children |
+| `legacy/demo.xmind` | xmap 2.0 旧版真实包，`zhuifengshen/xmind` MIT | `content.xml` + `styles.xml` + `comments.xml` | PASS（2 sheet / 15 topic / depth 4 / 1 relationship） | PASS（转为现代 `content.json`，2 sheet / 15 topic / 1 relationship） | PASS | PASS（JSON 投影规范化指纹） | sheet、topic、attached/detached、labels、notes、markers、relationships |
+| `generated/minimal-*.xmind` 等 | 由 `minimal.xmind` 重新打包 | `content.json` | PASS | PASS（指纹不变） | PASS | PASS | ZIP 压缩/成员/键序不影响指纹 |
+| `generated/minimal-diff.xmind` | 由 `minimal.xmind` 修改：删 Payment、加 Refund/Q3、加 note/relationship | `content.json` | PASS | PASS | PASS | PASS | `diff` 输出 5 处变化 |
+| `generated/duplicate-*.xmind`（6 个） | 手写 JSON：同 id 主题/画布/关系的对齐样本 | `content.json` | PASS | PASS | PASS | PASS | 重复 id 按出现顺序对齐，只报告真实变化 |
+| `invalid/traversal.xmind` 等 8 个 | 手工恶意/边界样本 | 见 `fixtures/README.md` | **FAIL（设计如此）** | **FAIL（干净错误，无输出）** | 拒绝 | 拒绝 | 路径逃逸、重复成员、伪造 EOCD/压缩大小、反斜杠、尾随空格、NUL、2000 层旧版 XML |
 
-## 2. 能力边界
+## 2. 固定外部真实语料（19 个）
+
+来源与固定 commit、SHA-256、许可证见 [`fixtures/external-corpus.json`](../fixtures/external-corpus.json) 与 [`fixtures/README.md`](../fixtures/README.md)；`scripts/fetch_corpus.py` 按 SHA-256 校验下载到 `fixtures/corpus/`（不入库），`scripts/test_corpus.py` 对每个样本执行下列链路：
+
+| 类别 | 数量 | 字节数 | 验证内容 |
+|---|---:|---:|---|
+| 现代 `content.json` | 8 | 489,632 | `check` PASS → `export` → Python `zipfile` 校验成员/CRC/解压 → 与原始 `content.json` 逻辑 `diff: identical` → 二次导出字节一致 |
+| 旧版 `content.xml` | 10 | 593,914 | 同上；旧版先统一投影再写回现代包，`diff: identical` |
+| 恶意包（`xmind-cli-malformed`，18 B） | 1 | 18 | `check` 与 `export` 均返回退出码 1、干净 `error: ` 前缀、不产生半成品输出 |
+| 合计 | 19 | 1,083,564 | SHA-256 全部校验通过；18 个有效样本往返零差异 |
+
+语料来自 9 个公开仓库（`tobyqin/xmindparser`、`tobyqin/xmind2testlink`、`zhuifengshen/xmind`、`zhuifengshen/xmind2testcase`、`ivan-94/xmind-cli`、`sky-y/xmindoc`、`skyjjgw/xmind-to-html`、`libai4hao/xmind2obsidian`、`ryusui-hiro/document-svg`），许可证 18 个 MIT、1 个 MIT OR Apache-2.0；涵盖命名上对应 XMind Zen / Pro / 2026 时期的公开夹具、原生元素与文件结构样本、多画布/重复标题边界等。语料只证明上述样本可读写，不构成对所有版本的兼容承诺。
+
+## 3. 能力边界
 
 ### 已支持
 
-- 现代 `content.json`：sheet 数组、`rootTopic`、`children.attached` / `detached` / `summary`、notes、labels、markers、href、boundaries、summaries、sheet-level relationships。
-- 旧版 `content.xml`：sheet、topic、attached/detached、labels、notes、markers、relationships；统一投影到同一 `Topic` 模型。
-- 格式识别：`content.json` 优先于 `content.xml`；两者并存时不会误判为旧版。
-- 内容指纹：RFC 8785 风格 canonical JSON + SHA-256；现代版直接规范化 `content.json`，旧版先投影为统一 JSON 树再规范化，均与 ZIP 字节、成员集合、JSON 键序解耦。
-- ZIP 安全：在 `Fpath` 归一化前检查原始成员名，拒绝绝对路径、盘符、反斜杠、冒号、控制字符、`.`/`..` 段、空段和尾随空格/点；限制成员数与解压大小；入库前扫描物理中央目录，要求物理条目数、EOCD 声明数、库解析唯一数三者一致，并校验本地头偏移与 compressed_size 的无符号物理边界，拒绝重复成员名与伪造 EOCD/压缩大小。
-- 主题嵌套：现代 JSON 与旧版 XML 共用 512 层上限；超限返回错误，不进入递归转换。
-- Markdown 导出/导入：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出打印 `# LOSS:`。
-- `diff`：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
+- **现代 `content.json`**：sheet 数组、`rootTopic`、`children.attached` / `detached` / `summary`、notes、labels、markers、href、boundaries、summaries、sheet-level relationships；未知 JSON 字段随 `raw` 保留。
+- **旧版 `content.xml`**：sheet、topic、attached/detached、labels、notes、markers、relationships；统一投影到同一 `Topic` 模型。
+- **格式识别**：`content.json` 优先于 `content.xml`；两者并存时不会误判为旧版。
+- **内容指纹**：RFC 8785 风格 canonical JSON + SHA-256；现代版直接规范化 `content.json`，旧版先投影为统一 JSON 树再规范化，均与 ZIP 字节、成员集合、JSON 键序解耦。
+- **ZIP 安全**：在 `Fpath` 归一化前检查原始成员名，拒绝绝对路径、盘符、反斜杠、冒号、控制字符、`.`/`..` 段、空段和尾随空格/点；限制成员数（4,096）与解压大小（单成员 16 MiB、总计 64 MiB）；入库前扫描物理中央目录，要求物理条目数、EOCD 声明数、库解析唯一数三者一致，并校验本地头偏移与 `compressed_size` 的无符号物理边界，拒绝重复成员名与伪造 EOCD/压缩大小。
+- **解压安全**：使用 core `compress/flate` 带输出预算的 `inflate_exact`，超过 16 MiB 在流式解码过程中中止（不先完整膨胀）；损坏的 Huffman/Deflate 流返回可读错误而不是 panic；随后校验 CRC-32。
+- **主题嵌套**：现代 JSON、旧版 XML 与 Markdown 导入共用 512 层上限；超限返回错误，不进入递归转换。
+- **Markdown 导出/导入**：`@id` / `@labels` / `@markers` / `@href` / `@note` / `@boundary` / `@summary` / `@relationship` 元数据行；导出只对真正未表示的键/节点打印 `# LOSS:`（根级 detached 由 `## Detached` 表示，不误报）。
+- **原生写回**：`to_xmind_bytes` / `Document::to_xmind_bytes` / `convert_xmind_bytes` / `markdown_to_xmind_bytes`；输出现代 `.xmind`（ZIP 成员固定为 DEFLATE `content.json` + `metadata.json` + `manifest.json`，固定时间戳，跨后端字节确定；同一文档再导出为字节固定点）。`raw` 中的未知 JSON 字段保留；缺失的 topic/sheet id 生成确定性 SHA-256 派生 id。
+- **不可变 Builder**：`new_topic` / `with_*` / `add_child` / `add_detached` / `add_summary_child` / `add_boundary` / `add_summary` / `new_sheet` / `Sheet::add_relationship` / `new_document`，不修改原值并同步 `raw`。
+- **`diff`**：按 ID 对齐主题/关系，输出 `+` 新增、`-` 删除、`~` 字段变化；无差异退出 0，有差异退出 1。
+- **`report_json`**：返回 `ok` / `check` / `format` / `members` / `sheets` / `topics` / `depth` / `relationships` / `digest` / `markdown` / `losses` / `tree`（每画布 `id`、`title`、`root`、`relationships`；主题树含 `id/title/notes?/labels?/markers?/href?/boundaries?/summaries?/children/detached?/summaryChildren?`）。
+- **浏览器演示**：`wasm-gc` 零外部 import，11 个导出（读入/分析/报告 + 当前文档导出 + Markdown 导出 + 导出/错误字节读取）；SVG 主题树、节点详情、画布切换、关系列表、浏览器内 `.xmind` 下载。
 
 ### 未支持 / 未验证
 
-- `styles.xml`、`comments.xml`、现代 `theme` / `extensions` 的语义保留：模型保留原始 JSON，但 Markdown 导出不保留。
-- Markdown 对 summary child topics、嵌套 detached topics 的完整往返：导出以 loss 披露。
-- 数字渲染已统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
-- 重复成员名的**逐条定位**：当前会在报错中列出重复的名称（例如 `content.json`），但不给出它们在中央目录中的字节偏移或第几个条目。
-- ZIP64、加密 ZIP、非 UTF-8 文件名、超大文件、损坏 ZIP 的系统性模糊测试。
-- XMind 2020/2021/2022/2023 等其他版本、其他工具生成的包。
+- **写回资源成员**：输出只含 `content.json` / `metadata.json` / `manifest.json` 三个成员；原包的缩略图、图片资源本体（`xap:resources/...`）、旧版 `styles.xml` / `comments.xml` 不复制——`raw` 里的 `image` 等引用字段会保留，但资源本体缺失。
+- **旧版格式升级的指纹变化**：`content.xml` 投影写回为现代 `content.json` 时结构发生格式升级，规范化指纹随之改变；`diff_documents` 比较逻辑内容为 0 差异，但指纹不跨格式相同。
+- Markdown 对 summary child topics、嵌套 detached topics、未知字段的完整往返：导出以 `# LOSS:` 披露。
+- 数字渲染统一走 ECMAScript `ToString` 兼容路径，`1e21`/整数写法、`-0`/`0`、超 2^53 整数均指纹一致；极端次正规数（如 `5e-324`）未在样本中逐一验证。
+- 重复成员名不给出中央目录字节偏移（报错会列出重复的名称）。
+- ZIP64、加密 ZIP、系统性非 UTF-8 文件名、超大文件（> 64 MiB 解压）未覆盖；伪造头部/损坏 Deflate 已通过定向用例与 300 例破坏性 fuzz 验证（0 崩溃、0 源码位置泄露）。
+- 浏览器演示需要支持 Wasm-GC 的现代浏览器且经本地 HTTP 服务访问（非 `file://`）；`mooncakes.io` 上的 `0.1.0` 尚未包含写回/Builder/CLI `export`/主题树导出能力。
 
-## 3. 复现命令
+## 4. 复现命令
 
 ```bash
-moon check --deny-warn
-moon test --target js --deny-warn
-moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
-moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
-moon run src/cmd --target js -- markdown fixtures/generated/modern-relations.xmind
-moon run src/cmd --target js -- diff fixtures/modern/minimal.xmind fixtures/generated/minimal-diff.xmind
-moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
+moon check --target all --deny-warn
+moon test --target all --deny-warn
+moon test --target all --release --deny-warn
+python3 scripts/test_export_cli.py
+python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
+bash scripts/verify.sh
+bash scripts/test-web.sh
 ```
 
-预期关键输出：
+关键输出示例：
 
 ```text
-format=content.json members=6 sheets=1 topics=6 depth=2
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
-check: FAIL ... unsafe member ../evil.txt: parent-directory segment
+export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+check: FAIL unsafe member ../evil.txt: parent-directory segment
+corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)
 ```
 
-## 4. 结论
+## 5. 结论
 
-这是一个**有明确边界的格式工具**，不是「全版本 XMind 兼容层」。评审可以按上表逐项复核；未验证的部分已主动列出，不用「支持 XMind」这种笼统表述。
+这是一个**有明确边界的格式工具**，不是「全版本 XMind 兼容层」。评审可以按上表逐项复核；未验证与不保留的部分已主动列出，不用「支持 XMind」这种笼统表述。

@@ -79,11 +79,126 @@ fn report_fingerprint(info : PackageInfo) -> String {
 }
 
 ///|
+fn report_string_array_json(items : Array[String]) -> @json.Json {
+  let values : Array[@json.Json] = []
+  for item in items {
+    values.push(@json.to_json(item))
+  }
+  @json.Json::array(values)
+}
+
+///|
+/// Tree view of one topic for the browser demo: identity, display metadata and
+/// nested child lists. All values are plain JSON strings/arrays so the web UI
+/// can render them with `textContent` (no HTML injection).
+fn report_topic_tree_json(topic : Topic) -> @json.Json {
+  let fields : Map[String, @json.Json] = Map([])
+  fields.set("id", @json.to_json(topic.id()))
+  fields.set("title", @json.to_json(topic.title()))
+  match topic.notes() {
+    Some(notes) => fields.set("notes", @json.to_json(notes))
+    None => ()
+  }
+  if topic.labels().length() > 0 {
+    fields.set("labels", report_string_array_json(topic.labels()))
+  }
+  if topic.markers().length() > 0 {
+    fields.set("markers", report_string_array_json(topic.markers()))
+  }
+  match topic.href() {
+    Some(href) => fields.set("href", @json.to_json(href))
+    None => ()
+  }
+  if topic.boundaries().length() > 0 {
+    let items : Array[@json.Json] = []
+    for boundary in topic.boundaries() {
+      items.push(
+        @json.Json::object(
+          Map([
+            ("id", @json.to_json(boundary.id())),
+            ("title", @json.to_json(boundary.title())),
+            ("range", @json.to_json(boundary.range())),
+          ]),
+        ),
+      )
+    }
+    fields.set("boundaries", @json.Json::array(items))
+  }
+  if topic.summaries().length() > 0 {
+    let items : Array[@json.Json] = []
+    for summary in topic.summaries() {
+      items.push(
+        @json.Json::object(
+          Map([
+            ("id", @json.to_json(summary.id())),
+            ("range", @json.to_json(summary.range())),
+            ("topicId", @json.to_json(summary.topic_id())),
+          ]),
+        ),
+      )
+    }
+    fields.set("summaries", @json.Json::array(items))
+  }
+  let children : Array[@json.Json] = []
+  for child in topic.children() {
+    children.push(report_topic_tree_json(child))
+  }
+  fields.set("children", @json.Json::array(children))
+  if topic.detached().length() > 0 {
+    let detached : Array[@json.Json] = []
+    for child in topic.detached() {
+      detached.push(report_topic_tree_json(child))
+    }
+    fields.set("detached", @json.Json::array(detached))
+  }
+  if topic.summary_children().length() > 0 {
+    let summary_children : Array[@json.Json] = []
+    for child in topic.summary_children() {
+      summary_children.push(report_topic_tree_json(child))
+    }
+    fields.set("summaryChildren", @json.Json::array(summary_children))
+  }
+  @json.Json::object(fields)
+}
+
+///|
+/// Sheet list with nested topic trees and relationships for visualization.
+fn report_tree_json(document : Document) -> @json.Json {
+  let sheets : Array[@json.Json] = []
+  for sheet in document.sheets() {
+    let fields : Map[String, @json.Json] = Map([])
+    fields.set("id", @json.to_json(sheet.id()))
+    fields.set("title", @json.to_json(sheet.title()))
+    fields.set("root", report_topic_tree_json(sheet.root()))
+    if sheet.relationships().length() > 0 {
+      let relationships : Array[@json.Json] = []
+      for relationship in sheet.relationships() {
+        relationships.push(
+          @json.Json::object(
+            Map([
+              ("id", @json.to_json(relationship.id())),
+              ("end1Id", @json.to_json(relationship.end1_id())),
+              ("end2Id", @json.to_json(relationship.end2_id())),
+              ("title", @json.to_json(relationship.title())),
+            ]),
+          ),
+        )
+      }
+      fields.set("relationships", @json.Json::array(relationships))
+    }
+    sheets.push(@json.Json::object(fields))
+  }
+  @json.Json::array(sheets)
+}
+
+///|
 /// Build a JSON inspection report for an .xmind package.
 ///
 /// Used by the browser `wasm-gc` demo and available to library callers that
 /// want a single JSON summary for CI integrations. Malformed packages are
 /// reported through `ok=false` and `check` instead of raising an exception.
+/// Besides counts, digest, Markdown and losses, the report carries a `tree`
+/// array (one entry per sheet) with nested topics for visualization.
 pub fn report_json(bytes : Bytes) -> String {
   let fields : Map[String, @json.Json] = Map([])
   fields["version"] = @json.to_json(version())
@@ -105,6 +220,7 @@ pub fn report_json(bytes : Bytes) -> String {
   let mut digest = ""
   let mut markdown = ""
   let losses : Array[@json.Json] = []
+  let mut tree : Array[@json.Json] = []
 
   match report_load_info(bytes) {
     Ok(info) => {
@@ -126,6 +242,10 @@ pub fn report_json(bytes : Bytes) -> String {
       for loss in report.losses() {
         losses.push(@json.to_json(loss))
       }
+      match report_tree_json(document) {
+        @json.Array(items) => tree = items
+        _ => ()
+      }
     }
     Err(_) => ()
   }
@@ -139,5 +259,6 @@ pub fn report_json(bytes : Bytes) -> String {
   fields["digest"] = @json.to_json(digest)
   fields["markdown"] = @json.to_json(markdown)
   fields["losses"] = @json.Json::array(losses)
+  fields["tree"] = @json.Json::array(tree)
   @json.Json::object(fields).stringify()
 }

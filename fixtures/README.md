@@ -1,6 +1,8 @@
 # Fixtures
 
-用于 `.xmind` 编解码测试的真实样本与派生变体。所有第三方样本均来自公开仓库，按原仓库许可证使用；派生变体由本项目脚本从样本内容重新打包生成，不再引入新的版权内容。
+用于 `.xmind` 编解码测试的真实样本、派生变体与边界/恶意样本。所有第三方样本均来自公开仓库，按原仓库许可证使用；派生变体由本项目脚本从样本内容重新打包生成，不再引入新的版权内容。
+
+当前清单：仓库内真实样本 5 个（`modern/` 4 + `legacy/` 1）、派生变体 14 个（`generated/`）、无效/边界样本 8 个（`invalid/`）；另在 [`external-corpus.json`](external-corpus.json) 固定了 19 个外部真实/恶意语料（按需下载、不入库）。
 
 ## 真实样本
 
@@ -17,6 +19,23 @@
 - `modern/real-app-fixture.xmind` 是真实 XMind 应用生成的包：`metadata.json` 的 `creator` 为 `{"name":"Vana","version":"26.02.04171"}`；`manifest.json` 列出 `content.json`、`metadata.json`、`Thumbnails/thumbnail.png`；同时含一份旧版 `content.xml`，但它是现代包内的占位/兼容成员，**不能据此判定为旧版**。本项目因此优先检测 `content.json`。
 - `legacy/demo.xmind` 只含 `content.xml`、`styles.xml`、`comments.xml`；`content.xml` 根元素为 `<xmap-content timestamp="1545567997164" version="2.0" ...>`，可作为 xmap 2.0 旧版样本。
 - `modern/minimal.xmind` 等三个小样本是仓库测试夹具，结构简洁，适合做指纹不变量与错误分支测试；不等同于真实应用导出的完整包。
+
+## 固定外部真实语料（`external-corpus.json`）
+
+[`external-corpus.json`](external-corpus.json) 固定了 19 个来自 9 个公开仓库的 `.xmind` 文件（共 1,083,564 字节），用于 `scripts/fetch_corpus.py` 与 `scripts/test_corpus.py` 的真实语料往返测试：
+
+- 每条记录包含 `id`、`repo`、`commit`（完整 40 位提交号）、`path`、`url`（固定 commit 的 raw URL）、`file`（下载到的本地文件名）、`bytes`、`sha256`、`format`（`content.json` / `content.xml`）、`expect`（`valid` / `invalid`）、`license`、`license_url` 与 `features`；
+- 构成：现代 `content.json` 8 个（489,632 B）、旧版 `content.xml` 10 个（593,914 B）、恶意包 1 个（`xmind-cli-malformed`，18 B）；
+- 许可证：18 个 MIT、1 个 MIT OR Apache-2.0（`ryusui-hiro/document-svg`，按 `LICENSE-MIT` 使用），`license_url` 指向固定 commit 的许可证原文；
+- 下载位置 `fixtures/corpus/` 已在 `.gitignore` 中忽略，不随仓库分发；二进制文件仅通过 SHA-256 锁定与校验。
+
+```bash
+python3 scripts/fetch_corpus.py            # 下载到 fixtures/corpus/ 并校验 SHA-256
+python3 scripts/fetch_corpus.py --check    # 只校验已缓存文件
+python3 scripts/test_corpus.py             # 构建 CLI 并对 19 个样本做往返/拒绝测试
+```
+
+覆盖来源：`tobyqin/xmindparser`、`tobyqin/xmind2testlink`、`zhuifengshen/xmind`、`zhuifengshen/xmind2testcase`、`ivan-94/xmind-cli`、`sky-y/xmindoc`、`skyjjgw/xmind-to-html`、`libai4hao/xmind2obsidian`、`ryusui-hiro/document-svg`。
 
 ## 派生变体（`generated/`）
 
@@ -64,6 +83,6 @@ python scripts/make_generated_fixtures.py
 
 ## 使用边界
 
-- 这些样本用于格式兼容性与回归测试，不构成对 XMind 全部版本/全部特性的兼容性认证。
-- 第三方样本的版权归原仓库/原作者；本项目按其 MIT 许可证使用，并在提交材料中保留来源与许可证说明。
+- 这些样本用于格式兼容性与回归测试，不构成对 XMind 全部版本/全部特性的兼容性认证；`scripts/test_corpus.py` 要求每个有效样本写回后与原始内容 `diff: identical`，恶意样本被干净拒绝。
+- 第三方样本的版权归原仓库/原作者；本项目按其许可证使用，来源与许可证记录在本文件与 `external-corpus.json` 中。
 - 若要新增样本，必须同时记录来源 URL、提交号、许可证、SHA-256 与成员结构。

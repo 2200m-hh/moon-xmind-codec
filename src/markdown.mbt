@@ -101,7 +101,9 @@ fn topic_to_markdown(
   if topic.summary_children().length() > 0 {
     add_loss(losses, "summary child topics are not represented in Markdown")
   }
-  if topic.detached().length() > 0 {
+  // Root-level detached topics are emitted by `to_markdown` under a
+  // "## Detached" section; only nested ones are absent from the Markdown view.
+  if depth > 0 && topic.detached().length() > 0 {
     add_loss(losses, "nested detached topics are not represented in Markdown")
   }
   for child in topic.children() {
@@ -114,11 +116,66 @@ fn topic_to_markdown(
 /// Export a document to a deterministic Markdown outline. The format keeps
 /// ids, labels, markers, href, notes, boundaries, summaries and sheet-level
 /// relationships as `@` metadata lines so they can be imported again.
+fn known_markdown_key(key : String) -> Bool {
+  match key {
+    "id"
+    | "title"
+    | "rootTopic"
+    | "relationships"
+    | "notes"
+    | "plain"
+    | "content"
+    | "href"
+    | "labels"
+    | "markers"
+    | "markerId"
+    | "boundaries"
+    | "summaries"
+    | "range"
+    | "topicId"
+    | "end1Id"
+    | "end2Id"
+    | "children"
+    | "attached"
+    | "detached"
+    | "summary" => true
+    _ => false
+  }
+}
+
+///|
+fn json_has_unknown_markdown_fields(value : @json.Json) -> Bool {
+  match value {
+    Object(map) => {
+      let entries = map.to_array()
+      for i = 0; i < entries.length(); i = i + 1 {
+        if !known_markdown_key(entries[i].0) ||
+          json_has_unknown_markdown_fields(entries[i].1) {
+          return true
+        }
+      }
+      false
+    }
+    Array(items) => {
+      for i = 0; i < items.length(); i = i + 1 {
+        if json_has_unknown_markdown_fields(items[i]) {
+          return true
+        }
+      }
+      false
+    }
+    _ => false
+  }
+}
+
+///|
 pub fn to_markdown(document : Document) -> MarkdownReport {
   let losses : Array[String] = []
-  add_loss(
-    losses, "unknown JSON fields (theme, extensions, style, etc.) are not represented",
-  )
+  if json_has_unknown_markdown_fields(document.raw()) {
+    add_loss(
+      losses, "unknown JSON fields (theme, extensions, style, etc.) are not represented",
+    )
+  }
   let mut out = ""
   for sheet in document.sheets() {
     out = out + "# " + sheet.title() + "\n"
@@ -362,6 +419,13 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
     } else if content.has_prefix("- ") {
       let spaces = line.length() - content.length()
       let depth = spaces / 2
+      // Reject over-deep indentation before building MdTopic / JSON trees so
+      // recursion never exceeds the stack budget on wasm/js/native alike.
+      if depth + 1 > max_topic_depth {
+        return Err(
+          "topic nesting depth exceeds limit \{max_topic_depth} (found at least \{depth + 1})",
+        )
+      }
       let topic : MdTopic = {
         id: "",
         title: content[2:].to_owned(),

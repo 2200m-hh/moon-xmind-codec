@@ -54,6 +54,12 @@ SAMPLES = [
         "含 relationship、boundary、summary 与 # LOSS",
     ),
     (
+        "metadata",
+        "备注 / 标签 / 外链",
+        "fixtures/modern/metadata.xmind",
+        "展示节点详情：notes、labels、markers、href",
+    ),
+    (
         "traversal",
         "路径逃逸攻击包",
         "fixtures/invalid/traversal.xmind",

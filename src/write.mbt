@@ -1,0 +1,358 @@
+// Native modern `.xmind` writer.
+//
+// Every parsed `Document` (modern `content.json`, legacy `content.xml`, or
+// Markdown import) carries a unified modern-JSON `raw` projection. Serialization
+// starts from that `raw` object so unknown fields (theme, extensions, style,
+// structureClass, etc.) survive, then overlays the current model fields so edits
+// made through the builder API take effect. Placeholder nulls produced by the
+// legacy/Markdown adapters (`href: null`, `notes: null`, empty child arrays) are
+// normalized into omitted keys that match XMind's own `content.json` style.
+//
+// Output packages contain three DEFLATE members with fixed DOS timestamps:
+// `content.json` (canonical JSON text), `metadata.json` and `manifest.json`.
+// Given the same `Document`, bytes are deterministic and can be reloaded by
+// `load_bytes` / `load_document` and opened as a standard ZIP archive.
+
+///|
+/// Copy an existing JSON object into a fresh mutable map (empty if not an object).
+fn json_object_copy(raw : @json.Json) -> Map[String, @json.Json] {
+  let map : Map[String, @json.Json] = Map([])
+  match raw {
+    @json.Object(obj) =>
+      for key, value in obj {
+        map.set(key, value)
+      }
+    _ => ()
+  }
+  map
+}
+
+///|
+/// Ensure the object has a non-empty `id`. Missing ids are derived
+/// deterministically from a structural seed so repeated writes are byte-stable
+/// and never depend on random UUIDs or clock time.
+fn set_stable_id(
+  map : Map[String, @json.Json],
+  current : String,
+  seed : String,
+) -> Unit {
+  if current != "" {
+    map.set("id", @json.Json::string(current))
+  } else {
+    let digest = sha256_hex(@utf8.encode("moon-xmind-codec/id:" + seed))
+    map.set("id", @json.Json::string(digest[0:24].to_owned()))
+  }
+}
+
+///|
+fn json_string_array(items : Array[String]) -> @json.Json {
+  let values : Array[@json.Json] = []
+  for item in items {
+    values.push(@json.Json::string(item))
+  }
+  @json.Json::array(values)
+}
+
+///|
+fn topic_child_list_json(
+  children : Array[Topic],
+  seed_prefix : String,
+  depth : Int32,
+) -> @json.Json {
+  let items : Array[@json.Json] = []
+  for i = 0; i < children.length(); i = i + 1 {
+    items.push(
+      topic_to_content_value(children[i], "\{seed_prefix}:\{i}", depth + 1),
+    )
+  }
+  @json.Json::array(items)
+}
+
+///|
+fn boundary_to_content_value(boundary : Boundary) -> @json.Json {
+  let map = json_object_copy(boundary.raw())
+  if boundary.id() != "" {
+    map.set("id", @json.Json::string(boundary.id()))
+  }
+  map.set("title", @json.Json::string(boundary.title()))
+  map.set("range", @json.Json::string(boundary.range()))
+  @json.Json::object(map)
+}
+
+///|
+fn summary_to_content_value(summary : Summary) -> @json.Json {
+  let map = json_object_copy(summary.raw())
+  if summary.id() != "" {
+    map.set("id", @json.Json::string(summary.id()))
+  }
+  map.set("range", @json.Json::string(summary.range()))
+  map.set("topicId", @json.Json::string(summary.topic_id()))
+  @json.Json::object(map)
+}
+
+///|
+fn relationship_to_content_value(
+  rel : Relationship,
+  seed : String,
+) -> @json.Json {
+  let map = json_object_copy(rel.raw())
+  set_stable_id(map, rel.id(), seed)
+  map.set("end1Id", @json.Json::string(rel.end1_id()))
+  map.set("end2Id", @json.Json::string(rel.end2_id()))
+  map.set("title", @json.Json::string(rel.title()))
+  @json.Json::object(map)
+}
+
+///|
+fn topic_to_content_value(
+  topic : Topic,
+  seed : String,
+  depth : Int32,
+) -> @json.Json {
+  let map = json_object_copy(topic.raw())
+  set_stable_id(map, topic.id(), seed)
+  map.set("title", @json.Json::string(topic.title()))
+  match topic.notes() {
+    Some(text) if text != "" => {
+      let plain : Map[String, @json.Json] = Map([])
+      plain.set("content", @json.Json::string(text))
+      let notes : Map[String, @json.Json] = Map([])
+      notes.set("plain", @json.Json::object(plain))
+      map.set("notes", @json.Json::object(notes))
+    }
+    _ => map.remove("notes")
+  }
+  match topic.href() {
+    Some(href) if href != "" => map.set("href", @json.Json::string(href))
+    _ => map.remove("href")
+  }
+  if topic.labels().length() > 0 {
+    map.set("labels", json_string_array(topic.labels()))
+  } else {
+    map.remove("labels")
+  }
+  if topic.markers().length() > 0 {
+    let raw_markers = match map.get("markers") {
+      Some(@json.Array(items)) => items
+      _ => []
+    }
+    let marker_items : Array[@json.Json] = []
+    for i = 0; i < topic.markers().length(); i = i + 1 {
+      let entry : Map[String, @json.Json] = if i < raw_markers.length() {
+        json_object_copy(raw_markers[i])
+      } else {
+        Map([])
+      }
+      entry.set("markerId", @json.Json::string(topic.markers()[i]))
+      marker_items.push(@json.Json::object(entry))
+    }
+    map.set("markers", @json.Json::array(marker_items))
+  } else {
+    map.remove("markers")
+  }
+  if topic.boundaries().length() > 0 {
+    let items : Array[@json.Json] = []
+    for boundary in topic.boundaries() {
+      items.push(boundary_to_content_value(boundary))
+    }
+    map.set("boundaries", @json.Json::array(items))
+  } else {
+    map.remove("boundaries")
+  }
+  if topic.summaries().length() > 0 {
+    let items : Array[@json.Json] = []
+    for summary in topic.summaries() {
+      items.push(summary_to_content_value(summary))
+    }
+    map.set("summaries", @json.Json::array(items))
+  } else {
+    map.remove("summaries")
+  }
+  let children_map = match map.get("children") {
+    Some(value) => json_object_copy(value)
+    None => Map([])
+  }
+  if topic.children().length() > 0 {
+    children_map.set(
+      "attached",
+      topic_child_list_json(topic.children(), "\{seed}/a", depth),
+    )
+  } else {
+    children_map.remove("attached")
+  }
+  if topic.detached().length() > 0 {
+    children_map.set(
+      "detached",
+      topic_child_list_json(topic.detached(), "\{seed}/d", depth),
+    )
+  } else {
+    children_map.remove("detached")
+  }
+  if topic.summary_children().length() > 0 {
+    children_map.set(
+      "summary",
+      topic_child_list_json(topic.summary_children(), "\{seed}/s", depth),
+    )
+  } else {
+    children_map.remove("summary")
+  }
+  if children_map.is_empty() {
+    map.remove("children")
+  } else {
+    map.set("children", @json.Json::object(children_map))
+  }
+  @json.Json::object(map)
+}
+
+///|
+fn sheets_to_content_value(sheets : Array[Sheet]) -> @json.Json {
+  let items : Array[@json.Json] = []
+  for i = 0; i < sheets.length(); i = i + 1 {
+    let sheet = sheets[i]
+    let map = json_object_copy(sheet.raw())
+    set_stable_id(map, sheet.id(), "sheet:\{i}")
+    map.set("title", @json.Json::string(sheet.title()))
+    map.set(
+      "rootTopic",
+      topic_to_content_value(sheet.root(), "sheet:\{i}/root", 1),
+    )
+    if sheet.relationships().length() > 0 {
+      let rels : Array[@json.Json] = []
+      for j = 0; j < sheet.relationships().length(); j = j + 1 {
+        rels.push(
+          relationship_to_content_value(
+            sheet.relationships()[j],
+            "sheet:\{i}/rel:\{j}",
+          ),
+        )
+      }
+      map.set("relationships", @json.Json::array(rels))
+    } else {
+      map.remove("relationships")
+    }
+    items.push(@json.Json::object(map))
+  }
+  @json.Json::array(items)
+}
+
+///|
+/// Serialize a `Document` to canonical modern XMind `content.json` text.
+///
+/// Unknown fields from the original `raw` JSON are preserved; model fields are
+/// overlaid; missing ids receive deterministic SHA-256-derived ids; adapter
+/// placeholder nulls and empty optional arrays are omitted. Object keys are
+/// emitted in canonical UTF-16 order, so `fingerprint` of a package written with
+/// `to_xmind_bytes(document)` equals `canonical_digest(to_xmind_json(document))`.
+pub fn to_xmind_json(document : Document) -> String {
+  canonical_json_inner(sheets_to_content_value(document.sheets()))
+}
+
+///|
+/// Compress `data` with core `compress/flate` (differential-tested against
+/// zlib) and wrap it as a DEFLATE ZIP member. `bobzhang/zip@0.1.4`'s built-in
+/// `deflate_of_bytes` emits invalid dynamic Huffman code-length sets for some
+/// inputs (rejected by zlib), so we build the `File` from core's raw stream and
+/// compute CRC-32 over the uncompressed payload ourselves.
+fn make_deflate_member_file(data : Bytes) -> @file.File raise {
+  let compressed = @flate.deflate_all(data[:])
+  let crc = @crc32.bytes_crc32(data[:])
+  @file.File::make(
+    compressed,
+    0,
+    compressed.length(),
+    @types.Compression::Deflate,
+    data.length(),
+    crc,
+  )
+}
+
+///|
+fn add_zip_text_member(
+  archive : @zip.Archive,
+  name : String,
+  text : String,
+) -> Unit raise {
+  let data = @utf8.encode(text)
+  if data.length() > max_single_uncompressed {
+    fail(
+      "member \{name} expands to \{data.length()} bytes, exceeding limit \{max_single_uncompressed}",
+    )
+  }
+  let file = make_deflate_member_file(data)
+  archive.add(@member.Member::make(@fpath.Fpath(name), @member.File(file)))
+}
+
+///|
+/// Encode a `Document` as a complete, standard `.xmind` ZIP package in memory.
+///
+/// The package contains DEFLATE-compressed `content.json`, `metadata.json` and
+/// `manifest.json` with fixed DOS timestamps and canonical `content.json` bytes,
+/// so encoding the same `Document` twice produces byte-identical output on every
+/// backend (native, js, wasm and wasm-gc). Works in memory only and never touches
+/// the filesystem, so browser/WebAssembly callers can use it directly.
+pub fn to_xmind_bytes(document : Document) -> Bytes raise {
+  if document.sheets().length() == 0 {
+    fail("cannot write an .xmind document with no sheets")
+  }
+  if document.max_depth() > max_topic_depth {
+    fail("topic nesting depth exceeds limit \{max_topic_depth}")
+  }
+  let archive = @zip.Archive::empty()
+  add_zip_text_member(archive, "content.json", to_xmind_json(document))
+  add_zip_text_member(
+    archive,
+    "metadata.json",
+    "{\"creator\":{\"name\":\"moon-xmind-codec\",\"version\":\"\{version()}\"},\"dataStructureVersion\":\"3\"}",
+  )
+  add_zip_text_member(
+    archive, "manifest.json", "{\"file-entries\":{\"content.json\":{},\"metadata.json\":{},\"manifest.json\":{}}}",
+  )
+  archive.to_bytes()
+}
+
+///|
+/// Encode a `Document` as a `.xmind` package without raising exceptions.
+pub fn document_to_xmind_bytes(document : Document) -> Result[Bytes, String] {
+  let bytes = to_xmind_bytes(document) catch {
+    error =>
+      return Err(
+        "write .xmind failed: " + clean_report_error(error.to_string()),
+      )
+  }
+  Ok(bytes)
+}
+
+///|
+/// Convert Markdown in the subset produced by `to_markdown` (or hand-written
+/// `# Sheet` + `- Topic` outlines with `@` metadata lines) into a complete
+/// modern `.xmind` package. Returns a readable `Err` message on invalid input.
+pub fn markdown_to_xmind_bytes(markdown : String) -> Result[Bytes, String] {
+  match from_markdown(markdown) {
+    Err(message) => Err(message)
+    Ok(document) => document_to_xmind_bytes(document)
+  }
+}
+
+///|
+/// Convert any readable `.xmind` package (modern `content.json` or legacy
+/// `content.xml`) into a freshly written modern `content.json` `.xmind` package.
+/// Legacy XML structure is projected into the unified tree first; unknown
+/// fields present in modern `content.json` are preserved through `raw`.
+pub fn convert_xmind_bytes(bytes : Bytes) -> Result[Bytes, String] {
+  match load_document(bytes) {
+    Err(message) => Err(message)
+    Ok(document) => document_to_xmind_bytes(document)
+  }
+}
+
+///|
+/// Method form of `to_xmind_bytes`: encode this document as a modern `.xmind`.
+pub fn Document::to_xmind_bytes(self : Document) -> Bytes raise {
+  to_xmind_bytes(self)
+}
+
+///|
+/// Method form of `to_xmind_json`: canonical `content.json` text of this document.
+pub fn Document::to_xmind_json(self : Document) -> String {
+  to_xmind_json(self)
+}

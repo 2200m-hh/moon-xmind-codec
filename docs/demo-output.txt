@@ -23,7 +23,7 @@ exit=1
 check: PASS format=content.xml sheets=2 topics=15 relationships=1
 
 == 5. path traversal is rejected (expected non-zero exit) ==
-check: FAIL Failure: src/zip_core.mbt:126:23-126:69@2200m-hh/moon-xmind-codec FAILED: unsafe member ../evil.txt: parent-directory segment
+check: FAIL unsafe member ../evil.txt: parent-directory segment
 exit=1
 
 == 6. Markdown export with explicit loss report ==
@@ -43,5 +43,8 @@ exit=1
   - B
     @id: b
 
-# LOSS: unknown JSON fields (theme, extensions, style, etc.) are not represented
 # LOSS: summary child topics are not represented in Markdown
+
+== 7. native write-back: legacy content.xml -> modern .xmind ==
+export: PASS format=content.json bytes=1159 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+check: PASS format=content.json sheets=2 topics=15 relationships=1

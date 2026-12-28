@@ -1,28 +1,22 @@
-# 项目材料索引
+# 项目文档索引
 
 | 文档 | 用途 |
 |---|---|
-| [`COMPATIBILITY.md`](COMPATIBILITY.md) | 样本级兼容矩阵、已支持/未支持/未验证边界 |
-| [`EVIDENCE.md`](EVIDENCE.md) | 每条声明 → 代码 → 测试 → 命令；数字与 CI 记录 |
-| [`DEMO.md`](DEMO.md) | 三分钟演示脚本、预期输出、离线备用方案 |
-| [`APPLICATION-SKELETON.md`](APPLICATION-SKELETON.md) | 一页申报正文骨架（**非正文，需本人改写**） |
-| [`REQUIREMENTS.md`](REQUIREMENTS.md) | 真实需求 → 软件，以及官方验收标准逐项对应 |
-| [`AI-USAGE.md`](AI-USAGE.md) | AI 参与范围、本人负责范围、AI 失误与修正 |
-| [`QA.md`](QA.md) | 14 个高频追问与证据锚点 |
-| [`FACTS.md`](FACTS.md) | 给申报人的事实卡片：可写/不可写/待确认 |
-| [`FINAL-CHECKLIST.md`](FINAL-CHECKLIST.md) | 提交前检查清单 |
-| [`REGISTRATION.md`](REGISTRATION.md) | 十二月赛报名表字段清单与敏感信息边界 |
-| [`STATEMENT-WORKSHEET.md`](STATEMENT-WORKSHEET.md) | 申报书填空稿：事实已填、正文留空 |
+| [`COMPATIBILITY.md`](COMPATIBILITY.md) | 样本级兼容矩阵、已支持 / 未支持 / 未验证边界（含 19 个固定外部真实语料） |
+| [`EVIDENCE.md`](EVIDENCE.md) | 每条声明 → 代码 → 测试 → 命令；当前数字与本地验证记录 |
+| [`DEMO.md`](DEMO.md) | 三分钟演示脚本、预期输出、浏览器导出演示与离线备用方案 |
+| [`demo-output.txt`](demo-output.txt) | `bash scripts/demo.sh` 的逐字节留档输出（CI 校验一致性） |
 
 ## 快速核对
 
 ```bash
 python3 scripts/stats.py
 bash scripts/verify.sh
-bash scripts/test-web.sh
+bash scripts/test-web.sh        # 需要 Node.js >= 22 与 Chrome/Chromium
 ```
 
-- 当前有效非测试源码：**2,459 行**（原始 3,011；去空行/注释，不含测试）。
-- 测试：**53/53**（四后端 debug/release 均通过）。
-- 可运行示例：5 条 CLI 命令、`scripts/demo.sh`、`web/` 最小 `wasm-gc` 浏览器示例（见仓库 `README.md` 浏览器示例一节）。
-- 代码证据提交：当前分支 HEAD；最新提交以 GitHub 仓库为准。
+- 当前非测试源码：**15 个文件，3,250 有效行**（原始 4,009 行；去空行/注释，不含 `*_test.mbt`）。
+- 测试：**72/72**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
+- 可运行示例：6 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（SVG 主题树 + 节点详情 + 画布切换 + 浏览器内 `.xmind` 导出下载）。
+- 代码证据提交：以 `main` HEAD 为准；最新 CI 结果见 GitHub Actions 徽章。
+- 早期申报/归档材料（AI 使用说明、申报骨架、Q&A 等）已从 `main` 移出，保存在独立分支 [`contest-materials`](https://github.com/2200m-hh/moon-xmind-codec/tree/contest-materials/docs)，不随产品文档维护。
