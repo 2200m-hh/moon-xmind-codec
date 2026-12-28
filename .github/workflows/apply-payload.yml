@@ -45,18 +45,29 @@ jobs:
           PY
       - name: Commit main and archive branch
         run: |
-          set -euo pipefail
+          set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: add xmind write-back, fuzzing, corpus tests and browser tree export" -m "- add native .xmind writer, immutable builder API and CLI export
+          if ! git commit -m "feat: add xmind write-back, fuzzing, corpus tests and browser tree export" -m "- add native .xmind writer, immutable builder API and CLI export
           - inflate members under a streaming byte budget with clean errors
           - add deterministic property/fuzz tests and 19 pinned external corpus samples
           - visualize topic trees and export .xmind in the wasm-gc browser demo
-          - document product usage and move contest materials to contest-materials branch" -m "Assisted-by: LLM"
-          git push origin HEAD:main
-          git checkout -b contest-materials
+          - document product usage and move contest materials to contest-materials branch" -m "Assisted-by: LLM"; then
+            echo "::error::COMMIT_FAILED $(git status --porcelain | head -5 | tr '\n' ' ')"
+            exit 1
+          fi
+          OUT=$(git push origin HEAD:main 2>&1); RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "::error::PUSH_MAIN_FAILED rc=$RC $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-500)"
+            exit 1
+          fi
+          git checkout -b contest-materials || exit 1
           cp /tmp/mxc_payload/archive_docs/*.md docs/
           git add docs
-          git commit -m "docs: archive contest materials on dedicated branch" -m "Assisted-by: LLM"
-          git push origin contest-materials
+          git commit -m "docs: archive contest materials on dedicated branch" -m "Assisted-by: LLM" || exit 1
+          OUT=$(git push origin contest-materials 2>&1); RC=$?
+          if [ $RC -ne 0 ]; then
+            echo "::error::PUSH_BRANCH_FAILED rc=$RC $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-500)"
+            exit 1
+          fi
