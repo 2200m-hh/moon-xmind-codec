@@ -12,8 +12,8 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 17 个 | `scripts/stats.py` |
-| 原始非测试行 | 6,939 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **5,835** | `scripts/stats.py` |
+| 原始非测试行 | 6,949 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **5,843** | `scripts/stats.py` |
 | 测试 | **104/104 通过**（101 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
 | 浏览器示例 | `wasm-gc` 演示：10 个内置样本、12 个 wasm 导出、均衡思维导图工作台（折叠/搜索/缩放/边界/关系/详情/画布切换/Lint 面板/一键自动修复）、`.xmind` 与 SVG 导出 | `web/` + `bash scripts/test-web.sh` |
 | 仓库真实/夹具样本 | 5 个（`modern/` 4 + `legacy/` 1） | `fixtures/README.md` |
@@ -60,7 +60,7 @@ $ moon test --target js --deny-warn
 Total tests: 104, passed: 104, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   6939    5835
+TOTAL   6949    5843
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79...955f66
@@ -103,7 +103,7 @@ $ python3 scripts/test_corpus.py
 corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)
 
 $ bash scripts/test-web.sh
-wasm-direct: PASS (10 samples + tree report + write-back export + markdown export + invariance + state isolation + edge cases)
+wasm-direct: PASS (10 samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)
 browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + file input upload + drag-drop + 5 downloads + zero exceptions)
 ```
 
@@ -164,3 +164,15 @@ browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + fil
   - **对照官方参照项目的客观差距（区分“我们更强”与“对方更深”）**：
     - 工程与发布维度本项目已达/超参照：公开顶层声明 `///` 文档注释 179/179（100%）；三系统（ubuntu/macos/windows）矩阵 CI 且 macOS 无 `continue-on-error`、四后端 debug + release 测试 + 四后端 build（参照跑 `--target all` 测试但 CI 无显式 release build）；CI 多 CLI export/fix E2E、19 个固定 commit + SHA-256 外部语料往返、浏览器无头 E2E 与 demo 逐字节比对；28 个入库夹具哈希与来源/许可证表；`.moonignore` 发布瘦身与 `.githooks`。
     - 领域深度维度参照仍有明显厚度（不盲目自称整体更强）：参照 `abc2midi` 覆盖 ABC 2.1 多声部/反复/导航/宏、GChord 伴奏/鼓/持续音、装饰音/力度/微分音与音律、打击乐映射与歌词对齐、SMF 0/1 编解码（Running Status）、纯 MoonBit WAV 合成器与 Web Audio 钢琴卷帘/Mute/Solo，且 `import {}` 零外部依赖（本项目依赖 4 个外部包处理 zip/sha256/xml/x）。两者领域不同，本项目深度在二进制 ZIP 安全（deflate bomb/路径逃逸拒绝）、规范化指纹、无损写回、语义 Lint/fix 与 Markdown 往返。测试条数差异（104 vs 34）只说明测试与可执行文档规模，不等同于功能复杂度评分。
+
+---
+
+### Round 8 收尾实测补充（`0.7.1` 发布与 GitHub Pages 上线）
+
+- mooncakes `0.7.1` 已通过 `moon publish` 发布成功（返回 `Server status: 200 OK`），`moon search 2200m-hh/moon-xmind-codec` 查询到 `0.7.1`，`https://mooncakes.io/docs/2200m-hh/moon-xmind-codec` 页面已实际渲染 `Library Examples` 与 `mbt check` 示例代码。
+- `.github/workflows/pages.yml` 在每次推送 `main` 时于 runner 运行 `bash scripts/build-web.sh`，把 5 个静态文件 + 优化后 wasm 与 `.nojekyll` 发布到 `gh-pages` 分支。仓库 Pages Source 已在设置页配置为 `gh-pages` `/ (root)`（返回 `GitHub Pages source saved.`）。
+- 线上实测：
+  - `https://2200m-hh.github.io/moon-xmind-codec/` 返回 `HTTP 200`（9,606 B，`text/html`）；
+  - `https://2200m-hh.github.io/moon-xmind-codec/xmind-codec.wasm` 返回 `HTTP 200`、**260,972 B**、`Content-Type: application/wasm`（确认 runner 端 `wasm-opt -Oz` 生效）；
+  - 将仓库完整浏览器 E2E（`scripts/test_web.mjs`）仅替换目标 URL 为线上地址后运行，结果 **`browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + file input upload + drag-drop + 5 downloads + zero exceptions)`**；页面加载的全部 resource URL 均属于 `https://2200m-hh.github.io/` 源站（无第三方外部请求）。
+- CI 状态记录：`ci #95`（提交 `c3592f8`）三系统 `check` 矩阵与 `web-demo` 共 4 个 job **全部 SUCCESS**；`ci #94`（提交 `109911f`）曾失败一次，核查日志确认失败原因是 GitHub 基础设施层报错 `The job was not acquired by Runner of type hosted even after multiple attempts`（macOS runner 未分配到机器，非代码或测试失败，同 run 的 `web-demo` 47s 通过）。为减少旧提交占用 runner 队列，`ci.yml` 增加同 ref `concurrency` `cancel-in-progress: true`，保证最新 `main` HEAD 的 CI 优先且完整执行。

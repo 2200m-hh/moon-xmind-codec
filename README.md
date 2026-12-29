@@ -1,11 +1,12 @@
 # moon-xmind-codec
 
 [![ci](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml/badge.svg)](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml)
+[![pages](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/pages.yml/badge.svg)](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/pages.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **用 MoonBit 编写的 `.xmind` 安全读写、校验与修复工具**：既读得进现代/旧版文件，也验得出内容是否真的变化、查得出语义错误、修得安全、写得回且不丢富文本与资源；同时提供 CLI、可嵌入的 MoonBit 库和零外部 import 的 `wasm-gc` 浏览器工作台。
 
-> 当前版本 **0.7.1**，已发布到 mooncakes.io，可直接 `moon add 2200m-hh/moon-xmind-codec@0.7.1`。版本演进见[证据索引](docs/EVIDENCE.md)，兼容边界见[兼容矩阵](docs/COMPATIBILITY.md)。
+> 当前版本 **0.7.1**，已发布到 mooncakes.io，可直接 `moon add 2200m-hh/moon-xmind-codec@0.7.1`。在线演示：<https://2200m-hh.github.io/moon-xmind-codec/>（每次推送 `main` 由 `pages.yml` 自动构建发布）。版本演进见[证据索引](docs/EVIDENCE.md)，兼容边界见[兼容矩阵](docs/COMPATIBILITY.md)。
 
 ## 解决什么问题
 
@@ -201,7 +202,9 @@ fn build_demo() -> Unit raise {
 
 ## 浏览器演示（wasm-gc）
 
-`web/xmind-codec.wasm` 是编译产物（`scripts/build-web.sh` 默认经 `wasm-opt -Oz` 优化，实测 337,271 B 降至 260,972 B，约 255 KiB；离线无 binaryen 时回退未优化产物。均**零外部 import**，不入库）。一条命令即可从源码构建并启动本地静态服务：
+**在线演示**：<https://2200m-hh.github.io/moon-xmind-codec/>（GitHub Pages，`gh-pages` 分支，由 `.github/workflows/pages.yml` 在每次推送 `main` 时自动构建 `wasm-opt -Oz` 产物并发布；已对线上 URL 实跑完整无头浏览器 E2E 通过）。
+
+本地构建运行：`web/xmind-codec.wasm` 是编译产物（`scripts/build-web.sh` 默认经 `wasm-opt -Oz` 优化，实测 337,271 B 降至 260,972 B，约 255 KiB；离线无 binaryen 时回退未优化产物），均**零外部 import**，不入库。一条命令即可从源码构建并启动本地静态服务：
 
 ```bash
 bash scripts/build-web.sh
@@ -259,7 +262,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - 写回使用 MoonBit core `compress/flate` 的 DEFLATE 压缩 + 显式 CRC-32，写出的包经 Python `zipfile` 与 `unzip -t` 独立测试可解压且 CRC 正确；同一文档两次导出字节完全一致，导出再导出为固定点。
 - 损坏 DEFLATE 流 fuzz（300 个破坏样本）0 崩溃、0 源码位置泄露；谎报声明大小 1024、实际解压 50,000,000 字节的压缩炸弹被 `OutputLimitExceeded(limit=16777216, ...)` 在约 140 ms 内拦截。
 - 语义 Lint 示例 `fixtures/generated/modern-lint-issues.xmind` 结构检查 PASS（1 sheet / 6 topics），Lint 报告 3 Error + 2 Warning（`duplicate-label`、`invalid-boundary-range`、`duplicate-topic-id`、`empty-title`、`dangling-relationship`）；真实应用包 `real-app-fixture.xmind` 导出后为 4 成员（3 个核心成员 + `Thumbnails/thumbnail.png`），不再包含占位 `content.xml`。
-- 行数（`python3 scripts/stats.py`）：非测试源文件 17 个，原始 6,939 行；去空行/注释严格口径 **5,835 行**。
+- 行数（`python3 scripts/stats.py`）：非测试源文件 17 个，原始 6,949 行；去空行/注释严格口径 **5,843 行**。
 - Markdown 元数据转义：含 `A | B` 的边界/关系标题、含 `, ` / `|` / 反斜杠 / 换行的 labels 与 markers、含 `|` / 反斜杠 / 换行的 href、含 `|` 的 id，导出再导入 `diff_documents` 为 0 条变化且再次导出 Markdown 字节一致；原有 `docs/demo-output.txt` 逐字节不变（普通字段不加多余转义）。
 - 富文本-only 备注与无碰撞修复：内联包仅含 `notes.ops`（无 `plain`）时导出仍保留 `ops`，`with_title` 编辑后仍保留；`with_notes("")` 后 `notes` 键完全消失；`with_notes("plain only")` 后 `ops` 被替换为 plain-only。重复 `p` 且原文档已含 `p~2` 时修复为 `p~3`（sheet/relationship/boundary/summary 同规则），修复后 lint Error 5→0；Lint 对重复 boundary / summary id 各报 1 个 Error。
 - 富文本备注与 marker 保真：对 `xmindparser-2026.xmind` 执行 `export` 后，Python 解析 `content.json` 断言 `notes` 对象（含 `realHTML`）与源包 deep-equal；与原始内容 `diff: identical`（0 条变化、exit 0）。`write_test.mbt` 覆盖纯文本标题编辑保留 `realHTML`、`with_notes` 改纯文本后清为 plain-only、marker 重排保留各自属性、删除 marker 不泄漏旧属性、`fix` 后保留 `ops`、真实语料 export 后 `realHTML` 仍在且 diff 为 0。
