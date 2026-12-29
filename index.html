@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>moon-xmind-codec · 浏览器 wasm-gc 演示</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <div class="hero-title">
+          <h1>moon-xmind-codec</h1>
+          <span id="wasm-badge" class="badge loading">wasm-gc 加载中…</span>
+        </div>
+        <p class="subtitle">
+          在浏览器里直接读取、校验、体检与导出 <code>.xmind</code>：内容指纹、均衡思维导图工作台（折叠 / 搜索 / 缩放 / 关系连线 / 边界框）、
+          语义 Linter、ZIP 安全检查、Markdown 导出，以及由 MoonBit 在本地重新打包并保留资源的 <code>.xmind</code> 与 SVG 下载。
+          全部由 <code>wasm-gc</code> 模块在本机计算，文件不上传任何服务器。
+        </p>
+        <p class="links">
+          <a href="https://github.com/2200m-hh/moon-xmind-codec" target="_blank" rel="noreferrer">GitHub 仓库</a>
+          <span>·</span>
+          <a href="https://mooncakes.io/docs/2200m-hh/moon-xmind-codec" target="_blank" rel="noreferrer">mooncakes.io</a>
+        </p>
+      </header>
+
+      <section class="controls card">
+        <h2>1. 选择样本或拖入你自己的文件</h2>
+        <div id="sample-buttons" class="sample-buttons" role="group" aria-label="内置离线样本"></div>
+        <label id="drop-zone" class="drop-zone" for="file-input">
+          <input id="file-input" type="file" accept=".xmind" />
+          <span class="drop-title">点击选择 <code>.xmind</code> 文件，或把文件拖到这里</span>
+          <span class="drop-hint">仅在你的浏览器内存中解析；不会发起上传请求</span>
+        </label>
+      </section>
+
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+      <section id="result-panel" class="card results" data-state="idle" aria-live="polite">
+        <div class="results-head">
+          <h2>2. 检查结果</h2>
+          <span id="result-file" class="muted">尚未选择样本</span>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-label">ZIP / 结构检查</div>
+            <div id="result-status" class="metric-value status">等待输入</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">格式</div>
+            <div id="result-format" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">ZIP 成员数</div>
+            <div id="result-members" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Sheets / Topics / 最大深度</div>
+            <div id="result-structure" class="metric-value">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">关系数</div>
+            <div id="result-relationships" class="metric-value">—</div>
+          </div>
+        </div>
+
+        <div class="digest-block">
+          <div class="metric-label">规范化内容指纹（SHA-256，与 ZIP 打包方式无关）</div>
+          <code id="result-digest" class="digest">—</code>
+          <div id="result-check-detail" class="check-detail"></div>
+        </div>
+
+        <div id="lint-block" class="lint-block" data-state="idle">
+          <div class="lint-head">
+            <h3>语义 Linter</h3>
+            <span id="lint-status" class="lint-status muted" role="status">等待输入</span>
+          </div>
+          <p class="muted lint-note">
+            检查重复画布 / 主题 / 关系 id、悬空关系、概要主题与边界范围越界（Error），以及空标题与重复标签（Warning）。命令行为 <code>moon-xmind-codec lint &lt;file.xmind&gt;</code>。
+          </p>
+          <ul id="lint-issues" class="lint-issues">
+            <li class="muted">—</li>
+          </ul>
+          <div class="lint-actions">
+            <button id="fix-xmind" type="button" class="action-btn secondary" disabled>自动修复并下载 .xmind</button>
+            <span id="fix-status" class="muted" role="status">等待可修复的语义问题</span>
+          </div>
+        </div>
+
+        <div class="tree-block">
+          <div class="tree-head">
+            <h3>思维导图工作台</h3>
+            <div id="sheet-tabs" class="sheet-tabs" role="tablist" aria-label="画布切换"></div>
+          </div>
+          <div class="tree-toolbar">
+            <input
+              id="tree-search"
+              class="tree-search"
+              type="search"
+              placeholder="搜索标题 / 备注 / 标签 / 标记 / 外链…"
+              autocomplete="off"
+              aria-label="搜索主题"
+            />
+            <span id="search-status" class="muted tree-status" role="status"></span>
+            <div class="zoom-controls" role="group" aria-label="缩放">
+              <button id="zoom-out" type="button" class="tool-btn" aria-label="缩小" title="缩小">−</button>
+              <span id="zoom-level" class="zoom-level" aria-live="off">100%</span>
+              <button id="zoom-in" type="button" class="tool-btn" aria-label="放大" title="放大">+</button>
+              <button id="zoom-fit" type="button" class="tool-btn" title="适应画布宽度">适应</button>
+            </div>
+            <button id="export-svg" type="button" class="action-btn secondary" disabled>导出 SVG</button>
+            <span id="svg-export-status" class="muted tree-status" role="status">等待输入</span>
+          </div>
+          <div class="tree-layout">
+            <div class="tree-panel">
+              <div id="result-tree" class="tree-wrap" data-state="empty">
+                <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="主题树可视化"></svg>
+              </div>
+              <div class="tree-foot">
+                <div class="tree-legend">
+                  <span><i class="legend-line solid"></i>子主题</span>
+                  <span><i class="legend-line detached"></i>游离主题</span>
+                  <span><i class="legend-line summary"></i>概要主题</span>
+                  <span><i class="legend-line relation"></i>关系连线</span>
+                  <span><i class="legend-box"></i>边界框</span>
+                </div>
+                <p id="tree-truncated" class="muted hidden"></p>
+                <div id="sheet-relations" class="sheet-relations hidden"></div>
+              </div>
+            </div>
+            <aside id="topic-detail" class="topic-detail" aria-live="polite">
+              <h3>节点详情</h3>
+              <p id="topic-detail-empty" class="muted">点击节点查看标题、备注、标签、标记、外链与边界；点击节点外侧的 − / + 圆点可折叠或展开子主题。</p>
+              <div id="topic-detail-body" class="topic-detail-body hidden"></div>
+            </aside>
+          </div>
+        </div>
+
+        <div class="export-block">
+          <div class="export-head">
+            <h3>3. 浏览器内导出 .xmind</h3>
+            <p class="muted">
+              由 MoonBit <code>wasm-gc</code> 在本地重新打包为现代 <code>content.json</code> 包（标准 ZIP + DEFLATE），并保留原包中的
+              <code>resources/</code> / <code>Thumbnails/</code> / <code>attachments/</code> 资源成员；下载文件不经过任何服务器。
+            </p>
+          </div>
+          <div class="export-actions">
+            <button id="export-current" type="button" class="action-btn" disabled>导出当前文档 .xmind</button>
+            <span id="export-status" class="muted" role="status">等待输入</span>
+          </div>
+          <div class="markdown-editor-block">
+            <label class="detail-label" for="markdown-editor">Markdown 编辑（修改后可重新导出 .xmind）</label>
+            <textarea id="markdown-editor" class="markdown-editor" spellcheck="false" rows="8" disabled></textarea>
+            <div class="export-actions">
+              <button id="export-markdown" type="button" class="action-btn" disabled>从 Markdown 导出 .xmind</button>
+              <span id="markdown-export-status" class="muted" role="status">等待输入</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <h3>Markdown 只读导出</h3>
+            <pre id="result-markdown" class="output">—</pre>
+          </div>
+          <div class="panel">
+            <h3>丢失报告（<code># LOSS</code>）</h3>
+            <ul id="result-losses" class="loss-list">
+              <li class="muted">—</li>
+            </ul>
+            <p class="loss-note">
+              导出不会假装“完全无损”：未知 JSON 字段（样式、主题等）会在这里明确列出；summary 子主题、嵌套 detached 与多行备注已支持往返。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer muted">
+        提示：浏览器直接双击 <code>index.html</code>（<code>file://</code>）会被浏览器安全策略拦截 wasm 加载；请用
+        <code>python3 -m http.server 8765 -d web</code> 启动本地静态服务后访问。
+      </footer>
+    </main>
+
+    <script src="./samples.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
