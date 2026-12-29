@@ -1,0 +1,28 @@
+name: apply-r6-final
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-r6-final.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply final docs
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/sXAYVNcWdS" -o /tmp/mxc-r6-docs2.tar.gz
+          echo "1956f5a4203b161fee033ac41451018992e21f613bbbf1861b75158ed409a0bd  /tmp/mxc-r6-docs2.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/mxc-r6-docs2.tar.gz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "docs: record final Round 6 green CI run"
+          git push origin HEAD:main
