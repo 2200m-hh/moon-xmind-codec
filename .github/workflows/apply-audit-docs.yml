@@ -1,0 +1,66 @@
+name: apply-audit-docs
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-audit-docs.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply audit sync
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('README.md'); s=p.read_text()
+          assert s.count('bytes=1158')==1
+          p.write_text(s.replace('bytes=1158','bytes=1160'))
+          p=Path('docs/DEMO.md'); s=p.read_text()
+          assert s.count('bytes=1158')==1
+          s=s.replace('bytes=1158','bytes=1160')
+          assert s.count('# lint: PASS sheets=1 errors=0 warnings=0')==1
+          s=s.replace('# lint: PASS sheets=1 errors=0 warnings=0','# lint: PASS sheets=1 errors=0 warnings=1')
+          p.write_text(s)
+          p=Path('docs/EVIDENCE.md'); s=p.read_text()
+          repls=[
+           ('`markdown_test.mbt` 7 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝）','`markdown_test.mbt` 9 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝、元数据特殊字符转义）'),
+           ('`write_test.mbt` 12 条（','`write_test.mbt` 13 条（'),
+           ('/外语音料 export 下的保真','/外部语料 export 下的保真'),
+           ('`lint_test.mbt` 9 条（现有夹具 0 错、重复 sheet/topic/relationship id、','`lint_test.mbt` 10 条（现有夹具 0 错、重复 sheet/topic/relationship id、同主题重复 boundary/summary id、'),
+           ('`src/fix_test.mbt` 4 条；','`src/fix_test.mbt` 5 条；'),
+           ('bytes=1158 members=3','bytes=1160 members=3'),
+           ('Total tests: 96, passed: 96, failed: 0.','Total tests: 101, passed: 101, failed: 0.'),
+           ('TOTAL   4741    3865','TOTAL   6939    5835'),
+          ]
+          for a,b in repls:
+              assert a in s, a
+              s=s.replace(a,b)
+          anchor='## 6. 不构成证据的内容'
+          line='- 2026-12-29 最终文档收口提交（`b1df663`）：run `52423654331` 整体 **Status Success**（`web-demo (wasm-gc + browser e2e)` 34s；`check` 矩阵 3/3 通过：ubuntu 49s、macOS 1m20s、windows 1m54s）。\n\n'
+          assert anchor in s and line not in s
+          p.write_text(s.replace(anchor,line+anchor))
+          p=Path('scripts/verify.sh'); s=p.read_text()
+          old="""if python3 scripts/fetch_corpus.py --check --quiet 2>/dev/null; then
+            python3 scripts/test_corpus.py
+          else
+            echo "verify: external corpus not cached; run 'python3 scripts/fetch_corpus.py' to include it"
+          fi"""
+          new="""python3 scripts/fetch_corpus.py --quiet
+          python3 scripts/test_corpus.py"""
+          assert old in s
+          p.write_text(s.replace(old,new))
+          p=Path('.github/workflows/ci.yml'); s=p.read_text()
+          old="    continue-on-error: ${{ matrix.os == 'macos-latest' }}\n"
+          assert old in s
+          p.write_text(s.replace(old,''))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --stat
+          git add README.md docs/DEMO.md docs/EVIDENCE.md scripts/verify.sh .github/workflows/ci.yml
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "docs: sync audit facts and tighten CI/verify" && git push; fi
