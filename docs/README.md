@@ -4,6 +4,7 @@
 |---|---|
 | [`COMPATIBILITY.md`](COMPATIBILITY.md) | 样本级兼容矩阵、已支持 / 未支持 / 未验证边界（含 19 个固定外部真实语料） |
 | [`EVIDENCE.md`](EVIDENCE.md) | 每条声明 → 代码 → 测试 → 命令；当前数字与本地验证记录 |
+| [`AI-USAGE.md`](AI-USAGE.md) | AI 参与范围、参赛者负责的目标/取舍/质量门与出错修正记录 |
 | [`DEMO.md`](DEMO.md) | 三分钟演示脚本、预期输出、浏览器导出演示与离线备用方案 |
 | [`demo-output.txt`](demo-output.txt) | `bash scripts/demo.sh` 的逐字节留档输出（CI 校验一致性） |
 

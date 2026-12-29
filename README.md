@@ -3,9 +3,62 @@
 [![ci](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml/badge.svg)](https://github.com/2200m-hh/moon-xmind-codec/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-用 MoonBit 编写的 `.xmind` 工具库与命令行工具：读取、结构校验、确定性内容指纹、主题树与元数据解析、Markdown 双向转换、结构化 diff、原生 `.xmind` 写回，以及零外部 import 的 `wasm-gc` 浏览器演示。
+**用 MoonBit 编写的 `.xmind` 安全读写、校验与修复工具**：既读得进现代/旧版文件，也验得出内容是否真的变化、查得出语义错误、修得安全、写得回且不丢富文本与资源；同时提供 CLI、可嵌入的 MoonBit 库和零外部 import 的 `wasm-gc` 浏览器工作台。
 
-> **版本说明**：本仓库 `main` 对应 `0.7.0`，在 `0.6.0` 的富文本-only 备注保留、重复 boundary/summary id 修复与无碰撞 ID 改名之上补齐 **Markdown 元数据特殊字符无损往返**：`@boundary` / `@summary` / `@relationship` 的各个字段、`@labels` / `@markers` 列表项与 `@href` 对分隔符（` | `、`, `）、反斜杠与换行/回车进行转义，标题含 `A | B`、标签含 `a, b`、href 含反斜杠或换行时不再拆错字段或丢失；旧版未转义 Markdown 保持兼容解析。`mooncakes.io` 已发布 `0.1.0` 至 `0.6.0`（`0.7.0` 发布记录见 `docs/EVIDENCE.md`），可直接 `moon add 2200m-hh/moon-xmind-codec@0.7.0` 使用（接口以 `moon info` 生成的 `src/pkg.generated.mbti` 为准）。
+> 当前版本 **0.7.0**，已发布到 mooncakes.io，可直接 `moon add 2200m-hh/moon-xmind-codec@0.7.0`。版本演进见[证据索引](docs/EVIDENCE.md)，兼容边界见[兼容矩阵](docs/COMPATIBILITY.md)。
+
+## 解决什么问题
+
+`.xmind` 不是普通 JSON：它是一个 ZIP 包，内部可能是现代版 `content.json` 或旧版 xmap 2.0 `content.xml`，还带有缩略图、附件、富文本备注、关系、边界与概要。开发者和 CI 常遇到四类真实问题：
+
+| 真实痛点 | 这个项目怎么解决 |
+|---|---|
+| 重新压缩、换键序后文件哈希就变了，根本不知道内容变没变 | **规范化内容指纹**：对 RFC 8785 风格规范化 JSON 做 SHA-256，与 ZIP 压缩级别/成员/键序无关 |
+| 收到的 `.xmind` 可能带路径穿越、压缩炸弹、损坏流，解压库不一定拦得住 | **安全读取**：解压前校验原始成员名与物理结构，按真实解出长度限制预算，错误返回可读信息而不是 panic |
+| 自动化改写/修复容易丢富文本、未知字段、缩略图和附件 | **保真写回 + 完整性 diff**：未知 `raw` 字段原样保留，富文本备注/marker 属性按 ID 保留，`diff` 能定位到具体字段和顺序变化 |
+| 改完不知道语义对不对，也不放心全自动修 | **语义 Lint + 确定性 fix + Markdown 往返**：重复 ID/悬空引用/非法范围可查可修；Markdown 往返明确报告 `# LOSS:` |
+
+## 30 秒看到结果
+
+```bash
+git clone https://github.com/2200m-hh/moon-xmind-codec.git
+cd moon-xmind-codec
+moon update
+
+# 1. 旧版 xmap 2.0 直接读
+moon run src/cmd --target js -- check fixtures/legacy/demo.xmind
+# check: PASS format=content.xml sheets=2 topics=15 relationships=1
+
+# 2. 同一内容换 ZIP 压缩/成员/键序，指纹一致；改标题指纹立刻变
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-deflate-9.xmind
+moon run src/cmd --target js -- fingerprint fixtures/generated/minimal-changed.xmind
+
+# 3. 安全拒绝路径逃逸（退出码 1，CI 可直接用）
+moon run src/cmd --target js -- check fixtures/invalid/traversal.xmind
+# check: FAIL ... parent-directory segment
+
+# 4. 语义检查 → 修复 → 复检 → 写回后内容 diff 为 identical
+moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
+moon run src/cmd --target js -- fix fixtures/generated/modern-lint-issues.xmind /tmp/fixed.xmind
+
+# 5. 一条命令跑完整本地门禁（检查/四后端测试/外部语料/CLI 端到端/demo 逐字节比对）
+bash scripts/verify.sh
+```
+
+浏览器端到端见 [`docs/DEMO.md`](docs/DEMO.md)：`bash scripts/test-web.sh --screenshot` 会构建 `wasm-gc` 并在无头 Chromium 中验证均衡思维导图工作台、Lint 面板、一键修复与 `.xmind` / SVG 下载。
+
+## 四个核心使用场景
+
+1. **CI 内容漂移检测**：`fingerprint` 比较规范化内容而不是文件字节；`diff [--json]` 进一步告诉你是哪个主题、字段、顺序变了，无差异退出 0、有差异退出 1。
+2. **不可信 `.xmind` 入库前检查**：`check` 拦截路径逃逸、重复成员名、伪造物理结构、压缩炸弹与损坏 DEFLATE；`lint` 再检查重复 ID、悬空关系/概要、非法边界范围与空标题。
+3. **安全批量修复与格式迁移**：`fix` 只做确定性保守修复（预留全部原始 ID，避免改名覆盖；不编造空标题），同时保留未知字段与原包 `resources/` / `Thumbnails/` / `attachments/` 成员；`export` 支持旧版 XML / Markdown → 现代 `.xmind`。
+4. **MoonBit 程序直接嵌入**：`moon add 2200m-hh/moon-xmind-codec@0.7.0` 后调用解析、指纹、diff、Lint、修复、Builder 与写回 API；同一套核心代码可编译到 wasm / wasm-gc / js / native，并驱动 `web/` 的纯本地浏览器演示。
+
+## 为什么是 MoonBit
+
+- **核心实现全部是 MoonBit**：ZIP 解析/写入、现代 JSON 与旧版 XML 模型、规范化指纹、Markdown 往返、diff、Lint、fix、CLI 和 `wasm-gc` 桥接都在 `src/`，不是外壳调用别的语言。
+- **一套代码多后端可运行**：wasm、wasm-gc、js、native 四个后端 debug/release 全部通过 101 条测试；`web/xmind-codec.wasm` 零外部 JS import，可直接在浏览器里完成读取、修复和导出。
+- **可复用的生态组件**：发布到 mooncakes.io，供其他 MoonBit 项目直接依赖；第三方依赖只用于通用底层（zip/xml/sha256/base64/x），XMind 语义与安全逻辑均为本项目实现。
 
 ## 功能一览
 
@@ -215,6 +268,8 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - 浏览器端到端：wasm 直测 + Chromium 无头浏览器 10 样本、均衡思维导图（左右分支 / 边界框 / 关系弧线）、折叠 / 搜索 / 缩放、Lint 面板、自动修复按钮、页面详情/画布切换/关系列表、5 条真实下载（`.xmind` ×4 + `.svg`）、上传与拖拽全部通过；零异常、零外部请求。
 - Markdown 完整往返：`modern-relations.xmind` 的 summary 子主题经 `@role: summary` 导出再导入后指纹/diff 一致且无 `# LOSS:`；新增单测覆盖 summary 子主题、根级与嵌套 detached、含 `\n` / `\\` / `\t` 的多行备注和非法 `@role` 拒绝；属性测试改为随机完整特性文档（含 summary/detached/多行备注）Markdown 与 `.xmind` 往返零差异。
 
+- 干净 clone 与外部依赖复现：按 README「30 秒看到结果」从公开仓库新克隆后逐条执行命令，旧版读取、指纹一致/变化、路径逃逸 exit 1、`lint` exit 1 → `fix` exit 0 → 复检 `PASS errors=0 warnings=1` 全部符合预期；新建外部 MoonBit 项目并 `moon add 2200m-hh/moon-xmind-codec@0.7.0` 后调用 Builder API 编译运行，输出 `sheets=1 topics=1`。
+
 ## 已知限制
 
 - 数字渲染走 ECMAScript `ToString` 兼容路径：`1e21` 与 `1000000000000000000000`、`-0` 与 `0`、超 2^53 整数等价写法指纹一致；极端次正规数（如 `5e-324`）未逐一验证。
@@ -232,6 +287,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - [文档索引](docs/README.md)
 - [兼容矩阵](docs/COMPATIBILITY.md)：样本级支持 / 未支持 / 未验证边界。
 - [证据索引](docs/EVIDENCE.md)：每条声明 → 代码 → 测试 → 命令与实测记录。
+- [AI 使用说明](docs/AI-USAGE.md)：AI 参与范围、本人负责的目标/取舍/质量门，以及出错与修正记录。
 - [三分钟演示](docs/DEMO.md) 与离线输出 [`docs/demo-output.txt`](docs/demo-output.txt)。
 - [样本说明](fixtures/README.md)：仓库夹具来源与许可证、派生变体，以及 [`fixtures/external-corpus.json`](fixtures/external-corpus.json) 固定外部真实语料（commit、SHA-256、许可证）。
 - 浏览器演示：`web/`（`wasm-gc` + 10 个内置样本 + 均衡思维导图工作台 + Lint 面板 + `.xmind` / SVG 导出），测试入口 `scripts/test-web.sh`。
@@ -264,4 +320,4 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 8. ✅ 浏览器 SVG 主题树、节点详情、画布切换与浏览器内 `.xmind` 导出下载。
 9. ✅ 语义 Linter（核心 + CLI + `report_json` + Web 面板）、资源保留写回、均衡思维导图工作台（折叠 / 搜索 / 缩放 / 边界框 / 关系连线 / SVG 导出）。
 10. ✅ 确定性语义自动修复 `fix_document` / `fix_xmind_bytes` + CLI `fix` + 端到端测试（保留未知字段与资源成员、幂等）。
-10. 后续：扩展样式 / 主题保真与更多版本兼容样本。
+11. 后续：扩展样式 / 主题保真与更多版本兼容样本。
