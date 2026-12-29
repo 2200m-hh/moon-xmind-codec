@@ -135,6 +135,17 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 
 19 个固定 commit 的外部样本（18 有效 + 1 恶意）全部通过 SHA-256 校验；18 个有效样本完成 `check → lint → export → Python zipfile 校验（含资源成员保留）→ diff: identical → 二次导出字节一致`，恶意样本被干净拒绝。
 
+跨后端导出字节一致性（可选，`0.7.4` 起纳入 CI `web-demo` job）：
+
+```bash
+# 强制重构建 js / native release CLI 与 wasm-gc（防旧构建缓存造成假差异），
+# 对每个有效包比对 js / native / wasm-gc 三路 export 的完整 ZIP 字节完全相等，
+# 并断言 metadata.json 的 creator.version 等于 moon.mod 版本、二次导出字节不变；无效包三路全部拒绝。
+python3 scripts/test_cross_backend.py
+# 下载外部语料后：cross-backend: PASS (38 valid packages byte-identical across js/native/wasm-gc, metadata version=0.7.4, 9 invalid rejected on all 3, native fixed point verified)
+# 纯离线仓库夹具（未下载外部语料）：有效包不少于 10 个，同样全量逐字节比对并拒绝全部无效包
+```
+
 ## 录屏备用（可选）
 
 1. 2026-12-27 官方验收指南只验收 GitHub 仓库快照，不要求另行提交录屏。
