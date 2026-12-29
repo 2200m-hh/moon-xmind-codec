@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -78,6 +79,64 @@ def collect_payload_fields(content: object) -> dict[str, object]:
             if isinstance(sheet, dict) and isinstance(sheet.get("rootTopic"), dict):
                 walk_topic(sheet["rootTopic"], f"sheet[{index}].root")
     return snapshot
+
+
+def local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def collect_legacy_ground_truth(xml_bytes: bytes) -> tuple[list[str], dict[str, tuple[float, float]]]:
+    """Read topic ids and positions directly from legacy content.xml (stdlib XML)."""
+    root = ET.fromstring(xml_bytes)
+    ids: list[str] = []
+    positions: dict[str, tuple[float, float]] = {}
+    for topic in root.iter():
+        if local_name(topic.tag) != "topic":
+            continue
+        tid = next(
+            (v for k, v in topic.attrib.items() if local_name(k) == "id"),
+            None,
+        )
+        if tid is None:
+            continue
+        ids.append(tid)
+        for child in topic:
+            if local_name(child.tag) != "position":
+                continue
+            xv = next((v for k, v in child.attrib.items() if local_name(k) == "x"), None)
+            yv = next((v for k, v in child.attrib.items() if local_name(k) == "y"), None)
+            if xv is not None and yv is not None:
+                positions[tid] = (float(xv), float(yv))
+    return ids, positions
+
+
+def collect_exported_topics(content: object) -> tuple[set[str], dict[str, tuple[float, float]]]:
+    """Collect topic ids and numeric positions from modern content.json."""
+    ids: set[str] = set()
+    positions: dict[str, tuple[float, float]] = {}
+
+    def visit_topic(node: object) -> None:
+        if not isinstance(node, dict):
+            return
+        tid = node.get("id")
+        if isinstance(tid, str):
+            ids.add(tid)
+        pos = node.get("position")
+        if isinstance(pos, dict) and "x" in pos and "y" in pos and isinstance(tid, str):
+            positions[tid] = (float(pos["x"]), float(pos["y"]))
+        children = node.get("children")
+        if isinstance(children, dict):
+            for section in ("attached", "detached", "summary", "callout"):
+                items = children.get(section)
+                if isinstance(items, list):
+                    for child in items:
+                        visit_topic(child)
+
+    if isinstance(content, list):
+        for sheet in content:
+            if isinstance(sheet, dict):
+                visit_topic(sheet.get("rootTopic"))
+    return ids, positions
 
 
 def main() -> int:
@@ -187,6 +246,25 @@ def main() -> int:
                             src_payload == out_payload,
                             f"{slug}: rich notes or marker attributes changed during export",
                         )
+                    elif entry["format"] == "content.xml":
+                        # Ground-truth check against content.xml itself: the
+                        # model's own `diff` only compares projected fields and
+                        # cannot notice a dropped <topics type=...> or position.
+                        with zipfile.ZipFile(src) as zsrc:
+                            xml_bytes = zsrc.read("content.xml")
+                        xml_ids, xml_pos = collect_legacy_ground_truth(xml_bytes)
+                        out_ids, out_pos = collect_exported_topics(content)
+                        missing_ids = [tid for tid in xml_ids if tid not in out_ids]
+                        expect(
+                            not missing_ids,
+                            f"{slug}: {len(missing_ids)} legacy XML topics missing from export: {missing_ids[:5]}",
+                        )
+                        for tid, (x, y) in xml_pos.items():
+                            got = out_pos.get(tid)
+                            expect(
+                                got is not None and got == (x, y),
+                                f"{slug}: topic {tid} position changed: expected {(x, y)}, got {got}",
+                            )
 
                 p_diff = run_cli(["diff", str(src), str(out1)])
                 expect(

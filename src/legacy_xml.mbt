@@ -115,17 +115,22 @@ pub fn parse_legacy_tree(input : String) -> Result[XmlNode, String] {
 }
 
 ///|
-fn legacy_topic_children(node : XmlNode, kind : String) -> @json.Json {
+fn legacy_topic_children(node : XmlNode, wanted_kind : String) -> @json.Json {
   let items : Array[@json.Json] = []
   match xml_child(node, "children") {
     Some(children) =>
       for topics in children.children {
-        if topics.name == "topics" && xml_attr(topics, "type") == kind {
-          for topic in topics.children {
-            if topic.name == "topic" {
-              match legacy_topic_to_json(topic) {
-                Ok(value) => items.push(value)
-                Err(_) => ()
+        if topics.name == "topics" {
+          // XMind 8 omits `type` on the default attached list (`<topics>`).
+          let raw_kind = xml_attr(topics, "type")
+          let actual_kind = if raw_kind == "" { "attached" } else { raw_kind }
+          if actual_kind == wanted_kind {
+            for topic in topics.children {
+              if topic.name == "topic" {
+                match legacy_topic_to_json(topic) {
+                  Ok(value) => items.push(value)
+                  Err(_) => ()
+                }
               }
             }
           }
@@ -227,28 +232,64 @@ fn legacy_topic_summaries(node : XmlNode) -> @json.Json {
 }
 
 ///|
+/// Parse a legacy `<position>` child (attributes `svg:x` / `svg:y`, matched by
+/// local name) into the modern `{"x": number, "y": number}` topic field. Returns
+/// `None` when absent or non-numeric so malformed values never corrupt `raw`.
+fn legacy_position(node : XmlNode) -> @json.Json? {
+  match xml_child(node, "position") {
+    Some(pos) => {
+      let x_text = xml_attr(pos, "x")
+      let y_text = xml_attr(pos, "y")
+      if x_text == "" || y_text == "" {
+        return None
+      }
+      let xv = @json.parse(x_text) catch { _ => return None }
+      let yv = @json.parse(y_text) catch { _ => return None }
+      match (xv, yv) {
+        (Number(_, ..), Number(_, ..)) =>
+          Some(xml_object([("x", xv), ("y", yv)]))
+        _ => None
+      }
+    }
+    None => None
+  }
+}
+
+///|
 fn legacy_topic_to_json(node : XmlNode) -> Result[@json.Json, String] {
   if node.name != "topic" {
     return Err("expected topic element")
   }
-  let children = xml_object([
+  // Modern XMind stores callout topics under `children.callout`. Only emit the
+  // key when non-empty so files without callouts keep their existing shape.
+  let child_pairs : Array[(String, @json.Json)] = [
     ("attached", legacy_topic_children(node, "attached")),
     ("detached", legacy_topic_children(node, "detached")),
     ("summary", legacy_topic_children(node, "summary")),
-  ])
-  Ok(
-    xml_object([
-      ("id", @json.Json::string(xml_attr(node, "id"))),
-      ("title", @json.Json::string(xml_child_text(node, "title"))),
-      ("href", @json.Json::string(xml_attr(node, "href"))),
-      ("notes", legacy_topic_notes(node)),
-      ("labels", legacy_topic_labels(node)),
-      ("markers", legacy_topic_markers(node)),
-      ("boundaries", legacy_topic_boundaries(node)),
-      ("summaries", legacy_topic_summaries(node)),
-      ("children", children),
-    ]),
-  )
+  ]
+  let callout_items = legacy_topic_children(node, "callout")
+  match callout_items {
+    Array(arr) if arr.length() > 0 =>
+      child_pairs.push(("callout", callout_items))
+    _ => ()
+  }
+  let children = xml_object(child_pairs)
+  let pairs : Array[(String, @json.Json)] = [
+    ("id", @json.Json::string(xml_attr(node, "id"))),
+    ("title", @json.Json::string(xml_child_text(node, "title"))),
+    ("href", @json.Json::string(xml_attr(node, "href"))),
+    ("notes", legacy_topic_notes(node)),
+    ("labels", legacy_topic_labels(node)),
+    ("markers", legacy_topic_markers(node)),
+    ("boundaries", legacy_topic_boundaries(node)),
+    ("summaries", legacy_topic_summaries(node)),
+    ("children", children),
+  ]
+  match legacy_position(node) {
+    Some(position) => pairs.push(("position", position))
+    None => ()
+  }
+  Ok(xml_object(pairs))
 }
 
 ///|
