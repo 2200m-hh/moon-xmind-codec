@@ -1,0 +1,46 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Sync Mooncakes registry
+        run: moon update
+      - name: Build web demo (release wasm-gc + wasm-opt -Oz)
+        run: bash scripts/build-web.sh
+      - name: Publish static site to gh-pages branch
+        run: |
+          set -euo pipefail
+          SITE_DIR="$RUNNER_TEMP/site"
+          rm -rf "$SITE_DIR"
+          mkdir -p "$SITE_DIR"
+          cp web/index.html web/app.js web/tree.js web/samples.js web/styles.css web/xmind-codec.wasm "$SITE_DIR/"
+          touch "$SITE_DIR/.nojekyll"
+          cd "$SITE_DIR"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy web demo from ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/gh-pages
