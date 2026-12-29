@@ -5,6 +5,22 @@ struct XmlNode {
   attrs : Map[String, String]
   mut text : String
   children : Array[XmlNode]
+  parts : Array[XmlPart]
+}
+
+///|
+/// Ordered text/element children of an XML node so XHTML notes can be
+/// serialized back without reordering inline text around `<span>` runs.
+priv enum XmlPart {
+  TextPart(String)
+  ElemPart(XmlNode)
+}
+
+///|
+priv enum HtmlEmit {
+  EmitText(String)
+  EmitOpen(XmlNode)
+  EmitClose(String)
 }
 
 ///|
@@ -13,7 +29,7 @@ fn make_xml_node(element : @xml.NamespaceElement) -> XmlNode {
   for attribute in element.attributes {
     attrs.set(attribute.name.local_name, attribute.value)
   }
-  { name: element.name.local_name, attrs, text: "", children: [], }
+  { name: element.name.local_name, attrs, text: "", children: [], parts: [], }
 }
 
 ///|
@@ -78,17 +94,20 @@ pub fn parse_legacy_tree(input : String) -> Result[XmlNode, String] {
           root = Some(node)
         } else {
           stack[stack.length() - 1].children.push(node)
+          stack[stack.length() - 1].parts.push(ElemPart(node))
         }
       }
       @xml.Text(content) =>
         if stack.length() > 0 {
           stack[stack.length() - 1].text = stack[stack.length() - 1].text +
             content
+          stack[stack.length() - 1].parts.push(TextPart(content))
         }
       @xml.CData(content) =>
         if stack.length() > 0 {
           stack[stack.length() - 1].text = stack[stack.length() - 1].text +
             content
+          stack[stack.length() - 1].parts.push(TextPart(content))
         }
       @xml.End(_) => {
         if stack.length() == 0 {
@@ -102,6 +121,7 @@ pub fn parse_legacy_tree(input : String) -> Result[XmlNode, String] {
           root = Some(node)
         } else {
           stack[stack.length() - 1].children.push(node)
+          stack[stack.length() - 1].parts.push(ElemPart(node))
         }
       }
       @xml.Eof => done = true
@@ -142,17 +162,169 @@ fn legacy_topic_children(node : XmlNode, wanted_kind : String) -> @json.Json {
 }
 
 ///|
+fn write_html_escaped_text(sb : StringBuilder, value : String) -> Unit {
+  for ch in value {
+    match ch {
+      '&' => sb.write_string("&amp;")
+      '<' => sb.write_string("&lt;")
+      '>' => sb.write_string("&gt;")
+      _ => sb.write_char(ch)
+    }
+  }
+}
+
+///|
+fn write_html_escaped_attr(sb : StringBuilder, value : String) -> Unit {
+  for ch in value {
+    match ch {
+      '&' => sb.write_string("&amp;")
+      '<' => sb.write_string("&lt;")
+      '>' => sb.write_string("&gt;")
+      '"' => sb.write_string("&quot;")
+      _ => sb.write_char(ch)
+    }
+  }
+}
+
+///|
+fn html_emit_of_part(part : XmlPart) -> HtmlEmit {
+  match part {
+    TextPart(t) => EmitText(t)
+    ElemPart(n) => EmitOpen(n)
+  }
+}
+
+///|
+/// Serialize the inner markup of an element (`<html>` notes body) iteratively so
+/// deeply nested HTML tags cannot overflow the call stack. Non-void tags always
+/// use explicit `<tag>...</tag>` pairs; attribute names are sorted so output is
+/// deterministic across runs and targets.
+fn serialize_xml_inner_html(node : XmlNode) -> String {
+  let sb = StringBuilder()
+  let stack : Array[HtmlEmit] = []
+  for i = node.parts.length() - 1; i >= 0; i = i - 1 {
+    stack.push(html_emit_of_part(node.parts[i]))
+  }
+  while stack.length() > 0 {
+    match stack.pop().unwrap() {
+      EmitText(text) => write_html_escaped_text(sb, text)
+      EmitClose(name) => {
+        sb.write_string("</")
+        sb.write_string(name)
+        sb.write_char('>')
+      }
+      EmitOpen(child) => {
+        sb.write_char('<')
+        sb.write_string(child.name)
+        let keys : Array[String] = []
+        for k, _ in child.attrs {
+          keys.push(k)
+        }
+        keys.sort()
+        for key in keys {
+          sb.write_char(' ')
+          sb.write_string(key)
+          sb.write_string("=\"")
+          write_html_escaped_attr(sb, child.attrs.get(key).unwrap())
+          sb.write_char('"')
+        }
+        sb.write_char('>')
+        stack.push(EmitClose(child.name))
+        for i = child.parts.length() - 1; i >= 0; i = i - 1 {
+          stack.push(html_emit_of_part(child.parts[i]))
+        }
+      }
+    }
+  }
+  sb.to_string()
+}
+
+///|
 fn legacy_topic_notes(node : XmlNode) -> @json.Json {
-  let content = match xml_child(node, "notes") {
+  let notes = xml_child(node, "notes")
+  let content = match notes {
     Some(notes) => xml_child_text(notes, "plain")
     None => ""
   }
-  if content == "" {
+  let html_content = match notes {
+    Some(notes) =>
+      match xml_child(notes, "html") {
+        Some(html_node) => serialize_xml_inner_html(html_node)
+        None => ""
+      }
+    None => ""
+  }
+  let pairs : Array[(String, @json.Json)] = []
+  if content != "" {
+    pairs.push(
+      ("plain", xml_object([("content", @json.Json::string(content))])),
+    )
+  }
+  if html_content != "" {
+    pairs.push(
+      ("realHTML", xml_object([("content", @json.Json::string(html_content))])),
+    )
+  }
+  if pairs.length() == 0 {
     @json.Json::null()
   } else {
-    xml_object([
-      ("plain", xml_object([("content", @json.Json::string(content))])),
-    ])
+    xml_object(pairs)
+  }
+}
+
+///|
+fn legacy_extensions(node : XmlNode) -> Array[@json.Json] {
+  let items : Array[@json.Json] = []
+  match xml_child(node, "extensions") {
+    Some(extensions) =>
+      for ext in extensions.children {
+        if ext.name == "extension" {
+          let provider = xml_attr(ext, "provider")
+          let content_items : Array[@json.Json] = []
+          match xml_child(ext, "content") {
+            Some(content_node) =>
+              for entry in content_node.children {
+                if entry.name != "" {
+                  content_items.push(
+                    xml_object([
+                      ("name", @json.Json::string(entry.name)),
+                      ("content", @json.Json::string(entry.text)),
+                    ]),
+                  )
+                }
+              }
+            None => ()
+          }
+          if provider != "" && content_items.length() > 0 {
+            items.push(
+              xml_object([
+                ("provider", @json.Json::string(provider)),
+                ("content", @json.Json::array(content_items)),
+              ]),
+            )
+          }
+        }
+      }
+    None => ()
+  }
+  items
+}
+
+///|
+fn legacy_title_width(node : XmlNode) -> @json.Json? {
+  match xml_child(node, "title") {
+    Some(title) => {
+      let raw_width = xml_attr(title, "width")
+      if raw_width == "" {
+        return None
+      }
+      let value = @json.parse(raw_width) catch { _ => return None }
+      match value {
+        Number(_, ..) => Some(value)
+        _ => None
+      }
+    }
+    None => None
   }
 }
 
@@ -289,6 +461,22 @@ fn legacy_topic_to_json(node : XmlNode) -> Result[@json.Json, String] {
     Some(position) => pairs.push(("position", position))
     None => ()
   }
+  let structure_class = xml_attr(node, "structure-class")
+  if structure_class != "" {
+    pairs.push(("structureClass", @json.Json::string(structure_class)))
+  }
+  let branch = xml_attr(node, "branch")
+  if branch != "" {
+    pairs.push(("branch", @json.Json::string(branch)))
+  }
+  match legacy_title_width(node) {
+    Some(width) => pairs.push(("width", width))
+    None => ()
+  }
+  let extensions = legacy_extensions(node)
+  if extensions.length() > 0 {
+    pairs.push(("extensions", @json.Json::array(extensions)))
+  }
   Ok(xml_object(pairs))
 }
 
@@ -330,14 +518,17 @@ fn legacy_sheet_to_json(sheet : XmlNode) -> Result[@json.Json, String] {
       }
     None => return Err("legacy sheet is missing topic")
   }
-  Ok(
-    xml_object([
-      ("id", @json.Json::string(xml_attr(sheet, "id"))),
-      ("title", @json.Json::string(xml_child_text(sheet, "title"))),
-      ("rootTopic", root),
-      ("relationships", legacy_relationships(sheet)),
-    ]),
-  )
+  let sheet_pairs : Array[(String, @json.Json)] = [
+    ("id", @json.Json::string(xml_attr(sheet, "id"))),
+    ("title", @json.Json::string(xml_child_text(sheet, "title"))),
+    ("rootTopic", root),
+    ("relationships", legacy_relationships(sheet)),
+  ]
+  let sheet_extensions = legacy_extensions(sheet)
+  if sheet_extensions.length() > 0 {
+    sheet_pairs.push(("extensions", @json.Json::array(sheet_extensions)))
+  }
+  Ok(xml_object(sheet_pairs))
 }
 
 ///|

@@ -94,3 +94,97 @@ test "legacy callout topics project to children.callout and round-trip" {
     _ => fail("expected branch object")
   }
 }
+
+///|
+test "legacy structure branch width extensions and realHTML round-trip losslessly" {
+  let xml = "<xmap-content xmlns=\"urn:xmind:xmap:xmlns:content:2.0\" version=\"2.0\">" +
+    "<sheet id=\"s1\"><title>Sheet</title>" +
+    "<extensions><extension provider=\"sheet.provider\"><content><flag>yes</flag></content></extension></extensions>" +
+    "<topic id=\"root\" structure-class=\"org.xmind.ui.logic.right\" branch=\"folded\">" +
+    "<title>Root</title>" +
+    "<extensions><extension provider=\"org.xmind.ui.map.unbalanced\"><content><right-number>3</right-number></content></extension></extensions>" +
+    "<notes><html><p>hi &amp; <span style-id=\"st1\">bold</span></p><p/></html></notes>" +
+    "<children><topics>" +
+    "<topic id=\"t2\"><title>T2</title><notes><plain>plain text</plain><html><div><b>plain text</b></div></html></notes></topic>" +
+    "<topic id=\"t3\"><title width=\"abc\">BadWidth</title></topic>" +
+    "</topics></children></topic></sheet></xmap-content>"
+  let doc = @moon-xmind-codec.parse_legacy_document(xml).unwrap()
+  let sheet_json = @moon-xmind-codec.canonical_json(doc.sheets()[0].raw())
+  assert_true(
+    sheet_json.contains(
+      "\"extensions\":[{\"content\":[{\"content\":\"yes\",\"name\":\"flag\"}],\"provider\":\"sheet.provider\"}]",
+    ),
+  )
+  let root_raw = doc.sheets()[0].root().raw()
+  let root_str = @moon-xmind-codec.canonical_json(root_raw)
+  assert_true(
+    root_str.contains("\"structureClass\":\"org.xmind.ui.logic.right\""),
+  )
+  assert_true(root_str.contains("\"branch\":\"folded\""))
+  assert_true(
+    root_str.contains(
+      "\"extensions\":[{\"content\":[{\"content\":\"3\",\"name\":\"right-number\"}],\"provider\":\"org.xmind.ui.map.unbalanced\"}]",
+    ),
+  )
+  let root_html = match root_raw {
+    Object(m) =>
+      match m.get("notes") {
+        Some(Object(nm)) =>
+          match nm.get("realHTML") {
+            Some(Object(hm)) => hm.get("content")
+            _ => None
+          }
+        _ => None
+      }
+    _ => None
+  }
+  assert_eq(
+    root_html.map(fn(v) { v.stringify() }).unwrap_or(""),
+    "\"<p>hi &amp; <span style-id=\\\"st1\\\">bold</span></p><p></p>\"",
+  )
+  let kids = doc.sheets()[0].root().children()
+  assert_eq(kids.length(), 2)
+  assert_false(kids[1].raw().stringify().contains("\"width\""))
+  let bytes = @moon-xmind-codec.document_to_xmind_bytes(doc).unwrap()
+  let reloaded = @moon-xmind-codec.load_document(bytes).unwrap()
+  assert_eq(@moon-xmind-codec.diff_documents(doc, reloaded).count(), 0)
+  let reloaded_root_str = @moon-xmind-codec.canonical_json(
+    reloaded.sheets()[0].root().raw(),
+  )
+  assert_true(reloaded_root_str.contains("\"realHTML\""))
+  assert_true(reloaded_root_str.contains("<span style-id="))
+  assert_true(
+    reloaded.sheets()[0].root().children()[0]
+    .raw()
+    .stringify()
+    .contains("\"plain\":{\"content\":\"plain text\"}") ||
+    reloaded.sheets()[0].root().children()[0]
+    .raw()
+    .stringify()
+    .contains("\"plain\": {\"content\": \"plain text\"}"),
+  )
+}
+
+///|
+test "legacy HTML notes serializer handles deep nesting without stack overflow" {
+  let mut html_body = ""
+  for _ in 0..<2000 {
+    html_body = html_body + "<div>"
+  }
+  html_body = html_body + "deep"
+  for _ in 0..<2000 {
+    html_body = html_body + "</div>"
+  }
+  let xml = "<xmap-content xmlns=\"urn:xmind:xmap:xmlns:content:2.0\" version=\"2.0\">" +
+    "<sheet id=\"s1\"><topic id=\"root\"><title>R</title>" +
+    "<notes><html>" +
+    html_body +
+    "</html></notes>" +
+    "</topic></sheet></xmap-content>"
+  let doc = @moon-xmind-codec.parse_legacy_document(xml).unwrap()
+  let raw_str = doc.sheets()[0].root().raw().stringify()
+  assert_true(raw_str.contains("\"realHTML\""))
+  let bytes = @moon-xmind-codec.document_to_xmind_bytes(doc).unwrap()
+  let reloaded = @moon-xmind-codec.load_document(bytes).unwrap()
+  assert_eq(@moon-xmind-codec.diff_documents(doc, reloaded).count(), 0)
+}

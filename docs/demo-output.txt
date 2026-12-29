@@ -48,7 +48,7 @@ exit=1
 
 
 == 7. native write-back: legacy content.xml -> modern .xmind ==
-export: PASS format=content.json bytes=1177 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
+export: PASS format=content.json bytes=1176 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
 check: PASS format=content.json sheets=2 topics=15 relationships=1
 
 == 8. semantic lint finds broken ids / ranges / relationships (expected non-zero exit) ==

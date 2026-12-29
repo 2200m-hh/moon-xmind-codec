@@ -124,3 +124,77 @@ test "legacy XML topic nesting is bounded" {
   }
   assert_true(message.contains("legacy topic nesting depth"))
 }
+
+///|
+fn reject_mutated_bytes(bytes : Bytes) -> String {
+  try {
+    let _ = @moon-xmind-codec.load_bytes(bytes)
+    "no-error"
+  } catch {
+    error => error.to_string()
+  }
+}
+
+///|
+fn find_cd_signature(data : Bytes, start : Int32) -> Int32 {
+  for i = start; i + 4 <= data.length(); i = i + 1 {
+    if data[i] == (0x50 : Byte) &&
+      data[i + 1] == (0x4b : Byte) &&
+      data[i + 2] == (0x01 : Byte) &&
+      data[i + 3] == (0x02 : Byte) {
+      return i
+    }
+  }
+  -1
+}
+
+///|
+test "local header file name differing from central directory is rejected" {
+  let original = @fs.read_file_to_bytes(
+    "fixtures/generated/minimal-deflate-9.xmind",
+  )
+  assert_true(original[0] == (0x50 : Byte) && original[1] == (0x4b : Byte))
+  let name_len = original[26].to_int() + original[27].to_int() * 256
+  assert_true(name_len > 0)
+  let arr = original.to_array()
+  for k in 0..<name_len {
+    arr[30 + k] = (0x58 : Byte)
+  }
+  let message = reject_mutated_bytes(Bytes::from_array(arr))
+  assert_true(message.contains("Local header file name mismatch"))
+}
+
+///|
+test "overlapping local member ranges are rejected before unzip" {
+  let original = @fs.read_file_to_bytes(
+    "fixtures/modern/real-app-fixture.xmind",
+  )
+  let cd1 = find_cd_signature(original, 0)
+  assert_true(cd1 >= 0)
+  let cd2 = find_cd_signature(original, cd1 + 4)
+  assert_true(cd2 > cd1)
+  let arr = original.to_array()
+  fn u32le(pos : Int32) -> UInt64 {
+    original[pos].to_uint64() +
+    (original[pos + 1].to_uint64() << 8) +
+    (original[pos + 2].to_uint64() << 16) +
+    (original[pos + 3].to_uint64() << 24)
+  }
+  let off1 = u32le(cd1 + 42).to_int()
+  let off2 = u32le(cd2 + 42).to_int()
+  assert_true(off1 >= 0 && off2 > off1 + 40)
+  let name_len1 = original[off1 + 26].to_int() +
+    original[off1 + 27].to_int() * 256
+  let extra_len1 = original[off1 + 28].to_int() +
+    original[off1 + 29].to_int() * 256
+  let data_start1 = off1 + 30 + name_len1 + extra_len1
+  // Extend central entry 1's compressed size so its payload range covers entry 2's
+  // local header by 16 bytes while staying well inside the archive.
+  let new_csize = (off2 - data_start1 + 16).reinterpret_as_uint()
+  arr[cd1 + 20] = (new_csize & 0xff).to_byte()
+  arr[cd1 + 21] = ((new_csize >> 8) & 0xff).to_byte()
+  arr[cd1 + 22] = ((new_csize >> 16) & 0xff).to_byte()
+  arr[cd1 + 23] = ((new_csize >> 24) & 0xff).to_byte()
+  let message = reject_mutated_bytes(Bytes::from_array(arr))
+  assert_true(message.contains("Overlapping local member ranges"))
+}

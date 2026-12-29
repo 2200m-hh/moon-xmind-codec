@@ -81,18 +81,14 @@ pub fn eocd_entry_count(data : Bytes) -> Int32 raise {
 pub fn scan_central_directory(data : Bytes) -> Array[PhysicalEntry] raise {
   let (_declared, cd_offset_u, cd_size_u) = eocd_fields(data)
   let len = data.length()
-  let cd_start = cd_offset_u.to_uint64().to_int()
-  let cd_end_u = cd_offset_u + cd_size_u
-  let cd_end = if cd_end_u.to_uint64() > len.to_uint64() {
-    len
-  } else {
-    cd_end_u.to_uint64().to_int()
+  let cd_start_u64 = cd_offset_u.to_uint64()
+  let cd_end_u64 = cd_start_u64 + cd_size_u.to_uint64()
+  guard cd_start_u64 <= len.to_uint64() && cd_end_u64 <= len.to_uint64() else {
+    fail("Central directory bounds out of range")
   }
-  guard cd_start >= 0 && cd_start <= len else {
-    fail("Central directory offset out of range")
-  }
+  let cd_end = cd_end_u64.to_int()
   let entries : Array[PhysicalEntry] = []
-  let mut position = cd_start
+  let mut position = cd_start_u64.to_int()
   for _ in 0..<MAX_PHYSICAL_ENTRIES {
     if position >= cd_end {
       break
@@ -138,7 +134,7 @@ pub fn scan_central_directory(data : Bytes) -> Array[PhysicalEntry] raise {
     let name = @utf8.decode(data[name_start:name_end])
     entries.push({ name, compressed_size, local_offset, })
     let next = name_end + extra_len_i + comment_len_i
-    guard next > position && next <= len else {
+    guard next > position && next <= cd_end && next <= len else {
       fail("Invalid central directory entry length")
     }
     position = next
@@ -157,6 +153,13 @@ pub fn validate_local_headers(
   entries : Array[PhysicalEntry],
 ) -> Unit raise {
   let len_u = data.length().to_uint64()
+  let (_eocd_count, cd_off_u, cd_size_u) = eocd_fields(data)
+  let cd_start_u = cd_off_u.to_uint64()
+  let cd_end_u = cd_start_u + cd_size_u.to_uint64()
+  guard cd_start_u <= len_u && cd_end_u <= len_u else {
+    fail("Central directory bounds out of range")
+  }
+  let spans : Array[(UInt64, UInt64)] = []
   for entry in entries {
     let off_u = entry.local_offset.to_uint64()
     guard off_u + 30 <= len_u else {
@@ -192,6 +195,35 @@ pub fn validate_local_headers(
     }
     guard data_start + size_u <= len_u else {
       fail("Compressed payload out of range for member \{entry.name}")
+    }
+    // The local header filename must match the central directory filename byte
+    // for byte. UTF-8 decoding is injective, so comparing decoded strings also
+    // compares the raw bytes. Without this, `../` or a backslash name hidden in
+    // only the local header passes physical-name checks.
+    let local_name_start = (off_u + 30).to_int()
+    let local_name_end = local_name_start + local_name_len.to_uint64().to_int()
+    let local_name = @utf8.decode(data[local_name_start:local_name_end])
+    guard local_name == entry.name else {
+      fail("Local header file name mismatch for member \{entry.name}")
+    }
+    spans.push((off_u, data_start + size_u))
+  }
+  // Reject local header/data ranges that overlap each other or the central
+  // directory (ambiguous-entry / zip-bomb layout tricks rejected by CPython
+  // `zipfile`'s Overlapped-entries check).
+  for span in spans {
+    let (s0, s1) = span
+    guard s1 <= cd_start_u || s0 >= cd_end_u else {
+      fail("Member local data overlaps central directory")
+    }
+  }
+  for i = 0; i < spans.length(); i = i + 1 {
+    let (a0, a1) = spans[i]
+    for j = i + 1; j < spans.length(); j = j + 1 {
+      let (b0, b1) = spans[j]
+      if a0 < b1 && b0 < a1 {
+        fail("Overlapping local member ranges")
+      }
     }
   }
 }

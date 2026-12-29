@@ -109,12 +109,12 @@ pub fn load_bytes(bytes : Bytes) -> PackageInfo raise {
   // sizes like 0xFFFFFFF0 cannot become negative Int32 allocation lengths.
   let physical = scan_central_directory(bytes)
   validate_physical_names(physical)
-  validate_local_headers(bytes, physical)
   let declared = eocd_entry_count(bytes)
   let duplicates = duplicate_physical_names(physical)
   if !duplicates.is_empty() {
     fail("duplicate member names are not allowed: \{duplicates.join(", ")}")
   }
+  validate_local_headers(bytes, physical)
   let archive = @zip.Archive::of_bytes(bytes)
   assert_safe_archive(archive)
   let unique = archive.member_count()
