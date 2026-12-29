@@ -12,7 +12,6 @@ permissions:
 jobs:
   test:
     name: check (${{ matrix.os }})
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
