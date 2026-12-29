@@ -55,7 +55,7 @@ jobs:
           assert old in s
           p.write_text(s.replace(old,new))
           p=Path('.github/workflows/ci.yml'); s=p.read_text()
-          old="    continue-on-error: ${{ matrix.os == 'macos-latest' }}\n"
+          old="    continue-on-error: $" + "{{ matrix.os == 'macos-latest' }}\n"
           assert old in s
           p.write_text(s.replace(old,''))
           PY
