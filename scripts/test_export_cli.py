@@ -168,6 +168,15 @@ def main() -> int:
         blocker = tmp / "blocker-file"
         blocker.write_text("regular file, not directory", encoding="utf-8")
         bad_cases.append((["export", str(md_path), str(blocker / "out.xmind")], 1, "cannot write output file"))
+        # Help and unknown-subcommand contract (checked on real Node process exit codes).
+        r_help = run_cli(["--help"])
+        expect(r_help.returncode == 0, f"--help expected exit 0, got {r_help.returncode}: {r_help.stdout}")
+        for sub in ("inspect", "fingerprint", "check", "markdown", "diff", "export", "lint", "fix"):
+            expect(sub in r_help.stdout, f"--help missing subcommand {sub!r}: {r_help.stdout}")
+        r_unknown = run_cli(["frobnicate"])
+        expect(r_unknown.returncode == 2, f"unknown subcommand expected exit 2, got {r_unknown.returncode}")
+        expect("usage:" in (r_unknown.stdout + r_unknown.stderr), "unknown subcommand must print usage")
+
         for args, expected_code, expected_substr in bad_cases:
             r = run_cli(args)
             combined = r.stdout + r.stderr
