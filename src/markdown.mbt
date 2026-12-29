@@ -84,6 +84,142 @@ fn add_loss(losses : Array[String], message : String) -> Unit {
 }
 
 ///|
+// Metadata fields are separated by ` | ` (or `, ` inside label/marker lists).
+// Escape the delimiters, backslashes and line breaks so arbitrary titles, ids,
+// hrefs, labels and markers survive Markdown round-trips on one line.
+fn encode_markdown_field(text : String) -> String {
+  let sb = StringBuilder()
+  for ch in text {
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '|' => sb.write_string("\\|")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      _ => sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn decode_markdown_field(text : String) -> String {
+  let chars : Array[Char] = []
+  for ch in text {
+    chars.push(ch)
+  }
+  let sb = StringBuilder()
+  let mut i = 0
+  while i < chars.length() {
+    if chars[i] == '\\' && i + 1 < chars.length() {
+      match chars[i + 1] {
+        'n' => {
+          sb.write_char('\n')
+          i = i + 2
+        }
+        'r' => {
+          sb.write_char('\r')
+          i = i + 2
+        }
+        '\\' => {
+          sb.write_char('\\')
+          i = i + 2
+        }
+        '|' => {
+          sb.write_char('|')
+          i = i + 2
+        }
+        ',' => {
+          sb.write_char(',')
+          i = i + 2
+        }
+        _ => {
+          // Preserve unknown legacy escape sequences verbatim.
+          sb.write_char('\\')
+          sb.write_char(chars[i + 1])
+          i = i + 2
+        }
+      }
+    } else {
+      sb.write_char(chars[i])
+      i = i + 1
+    }
+  }
+  sb.to_string()
+}
+
+///|
+// Split on an unescaped delimiter, keeping escape pairs intact for decoding.
+fn split_unescaped_delimiter(
+  text : String,
+  delimiter : String,
+) -> Array[String] {
+  let chars : Array[Char] = []
+  for ch in text {
+    chars.push(ch)
+  }
+  let delim : Array[Char] = []
+  for ch in delimiter {
+    delim.push(ch)
+  }
+  let parts : Array[String] = []
+  let sb = StringBuilder()
+  let mut i = 0
+  let dlen = delim.length()
+  while i < chars.length() {
+    if chars[i] == '\\' && i + 1 < chars.length() {
+      sb.write_char(chars[i])
+      sb.write_char(chars[i + 1])
+      i = i + 2
+      continue
+    }
+    let mut matched = i + dlen <= chars.length()
+    if matched {
+      let mut j = 0
+      while j < dlen {
+        if chars[i + j] != delim[j] {
+          matched = false
+        }
+        j = j + 1
+      }
+    }
+    if matched {
+      parts.push(sb.to_string())
+      sb.reset()
+      i = i + dlen
+    } else {
+      sb.write_char(chars[i])
+      i = i + 1
+    }
+  }
+  parts.push(sb.to_string())
+  parts
+}
+
+///|
+fn encode_markdown_list_item(text : String) -> String {
+  let sb = StringBuilder()
+  for ch in text {
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      ',' => sb.write_string("\\,")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      _ => sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn encode_markdown_list(items : Array[String]) -> String {
+  let encoded : Array[String] = []
+  for item in items {
+    encoded.push(encode_markdown_list_item(item))
+  }
+  encoded.join(", ")
+}
+
+///|
 fn append_metadata(out : String, depth : Int32, line : String) -> String {
   out + indent_text(depth) + line + "\n"
 }
@@ -106,18 +242,23 @@ fn topic_to_markdown(
     out = append_metadata(
       out,
       depth + 1,
-      "@labels: " + topic.labels().join(", "),
+      "@labels: " + encode_markdown_list(topic.labels()),
     )
   }
   if topic.markers().length() > 0 {
     out = append_metadata(
       out,
       depth + 1,
-      "@markers: " + topic.markers().join(", "),
+      "@markers: " + encode_markdown_list(topic.markers()),
     )
   }
   match topic.href() {
-    Some(href) => out = append_metadata(out, depth + 1, "@href: " + href)
+    Some(href) =>
+      out = append_metadata(
+        out,
+        depth + 1,
+        "@href: " + encode_markdown_field(href),
+      )
     None => ()
   }
   match topic.notes() {
@@ -134,11 +275,11 @@ fn topic_to_markdown(
       out,
       depth + 1,
       "@boundary: " +
-      boundary.id() +
+      encode_markdown_field(boundary.id()) +
       " | " +
-      boundary.title() +
+      encode_markdown_field(boundary.title()) +
       " | " +
-      boundary.range(),
+      encode_markdown_field(boundary.range()),
     )
   }
   for summary in topic.summaries() {
@@ -146,11 +287,11 @@ fn topic_to_markdown(
       out,
       depth + 1,
       "@summary: " +
-      summary.id() +
+      encode_markdown_field(summary.id()) +
       " | " +
-      summary.range() +
+      encode_markdown_field(summary.range()) +
       " | " +
-      summary.topic_id(),
+      encode_markdown_field(summary.topic_id()),
     )
   }
   for child in topic.children() {
@@ -296,13 +437,13 @@ pub fn to_markdown(document : Document) -> MarkdownReport {
         out,
         0,
         "@relationship: " +
-        relationship.id() +
+        encode_markdown_field(relationship.id()) +
         " | " +
-        relationship.end1_id() +
+        encode_markdown_field(relationship.end1_id()) +
         " | " +
-        relationship.end2_id() +
+        encode_markdown_field(relationship.end2_id()) +
         " | " +
-        relationship.title(),
+        encode_markdown_field(relationship.title()),
       )
     }
     out = out + topic_to_markdown(sheet.root(), 0, losses, "")
@@ -341,30 +482,34 @@ priv struct MdSheet {
 }
 
 ///|
-fn split_parts(text : String, separator : String) -> Array[String] {
-  let parts : Array[String] = []
-  for part in text.split(separator) {
-    parts.push(part.to_owned())
-  }
-  parts
-}
-
-///|
 fn md_parse_boundary(text : String) -> (String, String, String)? {
-  let parts = split_parts(text, " | ")
+  let parts = split_unescaped_delimiter(text, " | ")
   if parts.length() != 3 {
     return None
   }
-  Some((parts[0], parts[1], parts[2]))
+  Some(
+    (
+      decode_markdown_field(parts[0]),
+      decode_markdown_field(parts[1]),
+      decode_markdown_field(parts[2]),
+    ),
+  )
 }
 
 ///|
 fn md_parse_relationship(text : String) -> (String, String, String, String)? {
-  let parts = split_parts(text, " | ")
+  let parts = split_unescaped_delimiter(text, " | ")
   if parts.length() != 4 {
     return None
   }
-  Some((parts[0], parts[1], parts[2], parts[3]))
+  Some(
+    (
+      decode_markdown_field(parts[0]),
+      decode_markdown_field(parts[1]),
+      decode_markdown_field(parts[2]),
+      decode_markdown_field(parts[3]),
+    ),
+  )
 }
 
 ///|
@@ -618,15 +763,15 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       }
       let topic = stack[stack.length() - 1]
       if content.has_prefix("@labels: ") {
-        for label in split_parts(content[9:].to_owned(), ", ") {
-          topic.labels.push(label)
+        for item in split_unescaped_delimiter(content[9:].to_owned(), ", ") {
+          topic.labels.push(decode_markdown_field(item))
         }
       } else if content.has_prefix("@markers: ") {
-        for marker in split_parts(content[10:].to_owned(), ", ") {
-          topic.markers.push(marker)
+        for item in split_unescaped_delimiter(content[10:].to_owned(), ", ") {
+          topic.markers.push(decode_markdown_field(item))
         }
       } else if content.has_prefix("@href: ") {
-        topic.href = Some(content[7:].to_owned())
+        topic.href = Some(decode_markdown_field(content[7:].to_owned()))
       } else if content.has_prefix("@note: ") {
         topic.note = Some(decode_markdown_note(content[7:].to_owned()))
       } else if content.has_prefix("@boundary: ") {

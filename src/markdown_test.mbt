@@ -160,3 +160,81 @@ test "markdown report calls out rich text notes loss precisely" {
     "rich text notes (realHTML/html/ops) are not represented; only plain text is exported",
   )
 }
+
+///|
+test "markdown roundtrip escapes metadata delimiters backslashes and newlines" {
+  let summary_child = @moon-xmind-codec.new_topic(
+    "Summary child",
+    id="sum|child",
+  ).with_notes("line1\nline2 \\ raw")
+  let child = @moon-xmind-codec.new_topic("A |, \\ title", id="a|1")
+    .with_labels(["alpha, beta", "pipe|label", "slash\\label", "line\nbreak"])
+    .with_markers(["m, one", "m|two", "m\\three"])
+    .with_href("https://example.com/a | b\nnext\\tail")
+    .add_boundary(
+      "(0,1)",
+      "Boundary | title, with comma \\ and \nnewline",
+      id="b|1",
+    )
+    .add_summary("(0,0)", "sum|child", id="s|1")
+    .add_summary_child(summary_child)
+  let root = @moon-xmind-codec.new_topic("Root", id="root").add_child(child)
+  let sheet = @moon-xmind-codec.new_sheet(
+    "Sheet |, \\ title",
+    root,
+    id="sheet-1",
+  ).add_relationship(
+    "a|1",
+    "root",
+    "Rel | title, comma \\ slash\nline",
+    id="r|1",
+  )
+  let doc = @moon-xmind-codec.new_document([sheet])
+  let report = @moon-xmind-codec.to_markdown(doc)
+  assert_eq(report.losses().length(), 0)
+  let md = report.markdown()
+  assert_true(
+    md.contains(
+      "@boundary: b\\|1 | Boundary \\| title, with comma \\\\ and \\nnewline | (0,1)",
+    ),
+  )
+  assert_true(md.contains("@href: https://example.com/a \\| b\\nnext\\\\tail"))
+  assert_true(
+    md.contains(
+      "@labels: alpha\\, beta, pipe|label, slash\\\\label, line\\nbreak",
+    ),
+  )
+  assert_true(md.contains("@markers: m\\, one, m|two, m\\\\three"))
+  let imported = match @moon-xmind-codec.from_markdown(md) {
+    Ok(value) => value
+    Err(message) => {
+      fail("markdown import failed: \{message}")
+      return
+    }
+  }
+  assert_eq(@moon-xmind-codec.diff_documents(doc, imported).count(), 0)
+  let imported_sheet = imported.sheets()[0]
+  assert_eq(imported_sheet.title(), "Sheet |, \\ title")
+  let rel = imported_sheet.relationships()[0]
+  assert_eq(rel.title(), "Rel | title, comma \\ slash\nline")
+  assert_eq(rel.id(), "r|1")
+  let imported_child = imported_sheet.root().children()[0]
+  assert_eq(imported_child.title(), "A |, \\ title")
+  assert_eq(
+    imported_child.href(),
+    Some("https://example.com/a | b\nnext\\tail"),
+  )
+  assert_eq(imported_child.labels().length(), 4)
+  assert_eq(imported_child.labels()[0], "alpha, beta")
+  assert_eq(imported_child.labels()[2], "slash\\label")
+  assert_eq(imported_child.labels()[3], "line\nbreak")
+  assert_eq(imported_child.markers()[0], "m, one")
+  assert_eq(imported_child.markers()[2], "m\\three")
+  let boundary = imported_child.boundaries()[0]
+  assert_eq(boundary.id(), "b|1")
+  assert_eq(boundary.title(), "Boundary | title, with comma \\ and \nnewline")
+  let summary = imported_child.summaries()[0]
+  assert_eq(summary.id(), "s|1")
+  assert_eq(summary.topic_id(), "sum|child")
+  assert_eq(@moon-xmind-codec.to_markdown(imported).markdown(), md)
+}

@@ -8,6 +8,7 @@
 //
 // Error rules (make `lint` exit 1):
 //   duplicate-sheet-id / duplicate-topic-id / duplicate-relationship-id
+//   duplicate-boundary-id / duplicate-summary-id
 //   dangling-relationship / dangling-summary-topic
 //   invalid-boundary-range / invalid-summary-range
 // Warning rules:
