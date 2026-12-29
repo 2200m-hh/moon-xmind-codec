@@ -56,6 +56,8 @@ jobs:
         with:
           version: latest
       - name: Setup Node.js
+        run: moon version --all
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -79,6 +81,8 @@ jobs:
       - name: Offline CLI demo matches recorded output
         run: |
           bash scripts/demo.sh > "$RUNNER_TEMP/demo-output.txt"
-          diff -u docs/demo-output.txt "$RUNNER_TEMP/demo-output.txt"
+          diff -u docs/demo-output.txt "$TMP_OUT"
+      - name: Cross-backend byte-identical export (js + native + wasm-gc)
+        run: python3 scripts/test_cross_backend.py
       - name: Wasm and browser end-to-end test
         run: bash scripts/test-web.sh

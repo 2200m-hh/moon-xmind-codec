@@ -18,6 +18,7 @@ python3 scripts/test_export_cli.py
 python3 scripts/test_fix_cli.py
 python3 scripts/fetch_corpus.py --quiet
 python3 scripts/test_corpus.py
+python3 scripts/test_cross_backend.py
 bash scripts/demo.sh > "$TMP_OUT"
 diff -u docs/demo-output.txt "$TMP_OUT"
 git diff --check

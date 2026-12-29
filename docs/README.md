@@ -14,9 +14,10 @@
 python3 scripts/stats.py
 bash scripts/verify.sh
 bash scripts/test-web.sh        # 需要 Node.js >= 22 与 Chrome/Chromium
+python3 scripts/test_cross_backend.py
 ```
 
-- 当前版本：**0.7.3**（在 0.7.2 的旧版 position/callout/缺省 type 补齐、Markdown 多行标题转义与 canonical JSON 流式写出基础上，新增旧版 `structureClass`/`branch`/`width`/`extensions`/`realHTML` 投影与独立 ElementTree 全字段对账、ZIP 局部头名与区间重叠一致性校验、XXE 与实体预算安全回归；完整版本演进与发布记录见 `EVIDENCE.md`）。
+- 当前版本：**0.7.4**（包含 0.7.3 的旧版 `structureClass`/`branch`/`width`/`extensions`/`realHTML` 投影与 ElementTree 对账、ZIP 局部头一致性安全加固，新增 `js` / `native` / `wasm-gc` 三端导出字节一致性 CI 门禁 `scripts/test_cross_backend.py`；完整版本演进与发布记录见 `EVIDENCE.md`）。
 - 当前非测试源码：**17 个文件，6,128 有效行**（原始 7,284 行；去空行/注释，不含 `*_test.mbt`）。
 - 测试：**117/117**（114 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
 - 可运行示例：8 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint` / `fix`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、`python3 scripts/test_fix_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（在线版：<https://2200m-hh.github.io/moon-xmind-codec/>；10 个内置样本 + 均衡思维导图工作台 + 语义 Lint 面板 + 自动修复并下载 + 折叠/搜索/缩放 + `.xmind` / SVG 下载）。
