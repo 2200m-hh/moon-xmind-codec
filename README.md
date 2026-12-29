@@ -31,7 +31,7 @@
 moon add 2200m-hh/moon-xmind-codec
 ```
 
-> `mooncakes.io` 当前可检索到的发布版本为 `0.6.0`（若尚未同步以 `moon search moon-xmind-codec` 为准），包含 Linter、资源保留写回、Web 工作台、自动修复 `fix`、Markdown 完整往返、序列化完整性 diff、富文本备注/marker 保真写回与无碰撞 ID 修复；也可按下节从源码构建。
+> `mooncakes.io` 当前可检索到的发布版本为 `0.6.0`，包含 Linter、资源保留写回、Web 工作台、自动修复 `fix`、Markdown 完整往返、序列化完整性 diff、富文本备注/marker 保真写回与无碰撞 ID 修复；也可按下节从源码构建。
 
 ### 从源码构建（仓库最新版本）
 
