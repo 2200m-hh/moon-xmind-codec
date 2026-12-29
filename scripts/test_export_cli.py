@@ -483,7 +483,11 @@ def main() -> int:
             prev = f"&e{n - 1};"
             decls.append(f'<!ENTITY e{n} "' + prev * 10 + '">')
         bomb_xml = (
-            '<?xml version="1.0"?><!DOCTYPE r [' + "".join(decls) + ']> '
+            '<?xml version="1.0"?><!DOCTYPE r [' + "".join(decls) + ']>' + '\n' + ''
+        )
+        # Rebuild exact line to avoid any extra characters in bomb_xml:
+        bomb_xml = (
+            '<?xml version="1.0"?><!DOCTYPE r [' + "".join(decls) + ']>'
             '<xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0">'
             '<sheet id="s"><topic id="r"><title>&e6;</title></topic></sheet></xmap-content>'
         )
