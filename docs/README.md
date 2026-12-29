@@ -15,9 +15,9 @@ bash scripts/verify.sh
 bash scripts/test-web.sh        # 需要 Node.js >= 22 与 Chrome/Chromium
 ```
 
-- 当前版本：**0.5.0**（序列化完整性 diff + `diff --json` / `lint --json` + 富文本备注/marker 保真写回；发布与 CI 记录见 `EVIDENCE.md`）。
-- 当前非测试源码：**17 个文件，5,506 有效行**（原始 6,585 行；去空行/注释，不含 `*_test.mbt`）。
-- 测试：**96/96**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
+- 当前版本：**0.6.0**（富文本-only 备注写回保留与显式清除 + 重复 boundary/summary id 的 Lint/修复 + 无碰撞 ID 重命名 + Markdown 富文本 loss 精确提示；发布与 CI 记录见 `EVIDENCE.md`）。
+- 当前非测试源码：**17 个文件，5,703 有效行**（原始 6,793 行；去空行/注释，不含 `*_test.mbt`）。
+- 测试：**100/100**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
 - 可运行示例：8 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint` / `fix`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、`python3 scripts/test_fix_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（10 个内置样本 + 均衡思维导图工作台 + 语义 Lint 面板 + 自动修复并下载 + 折叠/搜索/缩放 + `.xmind` / SVG 下载）。
 - 代码证据提交：以 `main` HEAD 为准；最新 CI 结果见 GitHub Actions 徽章。
 - 早期申报/归档材料（AI 使用说明、申报骨架、Q&A 等）已从 `main` 移出，保存在独立分支 [`contest-materials`](https://github.com/2200m-hh/moon-xmind-codec/tree/contest-materials/docs)，不随产品文档维护。

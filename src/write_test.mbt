@@ -477,3 +477,47 @@ test "rich notes survive deterministic auto-fix and real corpus export" {
     0,
   )
 }
+
+///|
+test "rich-only notes survive writes and edits while empty with_notes clears them" {
+  let content =
+    #|[{"id":"s","title":"S","rootTopic":{"id":"r","title":"R","notes":{"ops":{"ops":[{"insert":"hi"}]}}}}]
+  let doc = @moon-xmind-codec.parse_document(content).unwrap()
+  let root = doc.sheets()[0].root()
+  assert_eq(root.notes(), None)
+  let bytes = write_unwrap_bytes(@moon-xmind-codec.document_to_xmind_bytes(doc))
+  let text = @moon-xmind-codec.load_document(bytes).unwrap().to_xmind_json()
+  assert_true(text.contains("\"ops\":{\"ops\":[{\"insert\":\"hi\"}]}"))
+  let renamed_doc = @moon-xmind-codec.new_document([
+    doc.sheets()[0].with_root(root.with_title("R2")),
+  ])
+  let renamed_text = @moon-xmind-codec.load_document(
+      write_unwrap_bytes(@moon-xmind-codec.document_to_xmind_bytes(renamed_doc)),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_true(renamed_text.contains("\"title\":\"R2\""))
+  assert_true(renamed_text.contains("\"ops\":{\"ops\":[{\"insert\":\"hi\"}]}"))
+  let cleared_doc = @moon-xmind-codec.new_document([
+    doc.sheets()[0].with_root(root.with_notes("")),
+  ])
+  let cleared_text = @moon-xmind-codec.load_document(
+      write_unwrap_bytes(@moon-xmind-codec.document_to_xmind_bytes(cleared_doc)),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_false(cleared_text.contains("\"notes\""))
+  assert_false(cleared_text.contains("ops"))
+  let replaced_doc = @moon-xmind-codec.new_document([
+    doc.sheets()[0].with_root(root.with_notes("plain only")),
+  ])
+  let replaced_text = @moon-xmind-codec.load_document(
+      write_unwrap_bytes(
+        @moon-xmind-codec.document_to_xmind_bytes(replaced_doc),
+      ),
+    )
+    .unwrap()
+    .to_xmind_json()
+  assert_true(replaced_text.contains("\"content\":\"plain only\""))
+  assert_false(replaced_text.contains("ops"))
+}

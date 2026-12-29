@@ -216,3 +216,16 @@ test "lint: report_json embeds lint results" {
     _ => fail("report should be an object")
   }
 }
+
+///|
+test "lint: duplicate boundary and summary ids are errors" {
+  let text =
+    #|[{"id":"s","title":"S","rootTopic":{"id":"r","title":"R","children":{"attached":[{"id":"a","title":"A"}],"summary":[{"id":"sc","title":"Summary child"}]},"boundaries":[{"id":"b","title":"B1","range":"(0,0)"},{"id":"b","title":"B2","range":"(0,0)"}],"summaries":[{"id":"sm","range":"(0,0)","topicId":"sc"},{"id":"sm","range":"(0,0)","topicId":"sc"}]}}]
+  let document = @moon-xmind-codec.parse_document(text).unwrap()
+  let report = @moon-xmind-codec.lint_document(document)
+  assert_eq(report.error_count(), 2)
+  assert_eq(report.warning_count(), 0)
+  assert_eq(report.issues().length(), 2)
+  assert_true(lint_has_code(report, "duplicate-boundary-id"))
+  assert_true(lint_has_code(report, "duplicate-summary-id"))
+}

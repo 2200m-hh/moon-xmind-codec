@@ -205,13 +205,56 @@ fn known_markdown_key(key : String) -> Bool {
 }
 
 ///|
+fn json_notes_object_has_rich(value : @json.Json) -> Bool {
+  match value {
+    Object(map) =>
+      map.contains("realHTML") || map.contains("html") || map.contains("ops")
+    _ => false
+  }
+}
+
+///|
+fn json_has_rich_note_payload(value : @json.Json) -> Bool {
+  match value {
+    Object(map) => {
+      let entries = map.to_array()
+      for i = 0; i < entries.length(); i = i + 1 {
+        let key = entries[i].0
+        let item = entries[i].1
+        if (key == "notes" && json_notes_object_has_rich(item)) ||
+          json_has_rich_note_payload(item) {
+          return true
+        }
+      }
+      false
+    }
+    Array(items) => {
+      for i = 0; i < items.length(); i = i + 1 {
+        if json_has_rich_note_payload(items[i]) {
+          return true
+        }
+      }
+      false
+    }
+    _ => false
+  }
+}
+
+///|
 fn json_has_unknown_markdown_fields(value : @json.Json) -> Bool {
   match value {
     Object(map) => {
       let entries = map.to_array()
       for i = 0; i < entries.length(); i = i + 1 {
-        if !known_markdown_key(entries[i].0) ||
-          json_has_unknown_markdown_fields(entries[i].1) {
+        let key = entries[i].0
+        let item = entries[i].1
+        if !known_markdown_key(key) {
+          return true
+        }
+        if key == "notes" && json_notes_object_has_rich(item) {
+          continue
+        }
+        if json_has_unknown_markdown_fields(item) {
           return true
         }
       }
@@ -235,6 +278,11 @@ pub fn to_markdown(document : Document) -> MarkdownReport {
   if json_has_unknown_markdown_fields(document.raw()) {
     add_loss(
       losses, "unknown JSON fields (theme, extensions, style, etc.) are not represented",
+    )
+  }
+  if json_has_rich_note_payload(document.raw()) {
+    add_loss(
+      losses, "rich text notes (realHTML/html/ops) are not represented; only plain text is exported",
     )
   }
   let mut out = ""

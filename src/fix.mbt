@@ -156,14 +156,30 @@ fn fix_push_action(
 }
 
 ///|
-fn fix_next_unique_id(base : String, used : Map[String, Bool]) -> String {
+fn fix_next_unique_id(base : String, taken : Map[String, Bool]) -> String {
   let mut n = 2
   let mut candidate = "\{base}~\{n}"
-  while used.get(candidate) is Some(_) {
+  while taken.get(candidate) is Some(_) {
     n = n + 1
     candidate = "\{base}~\{n}"
   }
   candidate
+}
+
+///|
+fn fix_collect_topic_ids(topic : Topic, taken : Map[String, Bool]) -> Unit {
+  if topic.id() != "" {
+    taken.set(topic.id(), true)
+  }
+  for child in topic.children() {
+    fix_collect_topic_ids(child, taken)
+  }
+  for child in topic.detached() {
+    fix_collect_topic_ids(child, taken)
+  }
+  for child in topic.summary_children() {
+    fix_collect_topic_ids(child, taken)
+  }
 }
 
 ///|
@@ -189,13 +205,14 @@ fn fix_topic_walk(
   topic : Topic,
   sheet_label : String,
   used_ids : Map[String, Bool],
+  taken_ids : Map[String, Bool],
   actions : Array[FixAction],
 ) -> Topic {
   let mut new_id = topic.id()
   if new_id != "" {
     match used_ids.get(new_id) {
       Some(_) => {
-        let replacement = fix_next_unique_id(new_id, used_ids)
+        let replacement = fix_next_unique_id(new_id, taken_ids)
         fix_push_action(
           actions,
           "duplicate-topic-id",
@@ -205,6 +222,7 @@ fn fix_topic_walk(
         )
         new_id = replacement
         used_ids.set(replacement, true)
+        taken_ids.set(replacement, true)
       }
       None => used_ids.set(new_id, true)
     }
@@ -233,9 +251,17 @@ fn fix_topic_walk(
     }
   }
   let children_len = topic.children().length()
+  let boundary_taken : Map[String, Bool] = Map([])
+  for boundary in topic.boundaries() {
+    if boundary.id() != "" {
+      boundary_taken.set(boundary.id(), true)
+    }
+  }
+  let boundary_seen : Map[String, Bool] = Map([])
   let boundaries : Array[Boundary] = []
   for boundary in topic.boundaries() {
-    let bid = if boundary.id() == "" { "-" } else { boundary.id() }
+    let original_id = boundary.id()
+    let bid = if original_id == "" { "-" } else { original_id }
     match
       lint_range_failure(boundary.range(), children_len, "boundary '\{bid}'") {
       Some(message) =>
@@ -246,7 +272,32 @@ fn fix_topic_walk(
           bid,
           "removed boundary: \{message}",
         )
-      None => boundaries.push(boundary)
+      None => {
+        let mut final_id = original_id
+        if original_id != "" {
+          match boundary_seen.get(original_id) {
+            Some(_) => {
+              let replacement = fix_next_unique_id(original_id, boundary_taken)
+              fix_push_action(
+                actions,
+                "duplicate-boundary-id",
+                sheet_label,
+                original_id,
+                "renamed duplicate boundary id '\{original_id}' to '\{replacement}'",
+              )
+              final_id = replacement
+              boundary_taken.set(replacement, true)
+              boundary_seen.set(replacement, true)
+            }
+            None => boundary_seen.set(original_id, true)
+          }
+        }
+        if final_id == original_id {
+          boundaries.push(boundary)
+        } else {
+          boundaries.push({ ..boundary, id: final_id, })
+        }
+      }
     }
   }
   let summary_child_ids : Map[String, Bool] = Map([])
@@ -255,9 +306,17 @@ fn fix_topic_walk(
       summary_child_ids.set(child.id(), true)
     }
   }
+  let summary_taken : Map[String, Bool] = Map([])
+  for summary in topic.summaries() {
+    if summary.id() != "" {
+      summary_taken.set(summary.id(), true)
+    }
+  }
+  let summary_seen : Map[String, Bool] = Map([])
   let summaries : Array[Summary] = []
   for summary in topic.summaries() {
-    let sid = if summary.id() == "" { "-" } else { summary.id() }
+    let original_id = summary.id()
+    let sid = if original_id == "" { "-" } else { original_id }
     let range_error = lint_range_failure(
       summary.range(),
       children_len,
@@ -286,21 +345,50 @@ fn fix_topic_walk(
             "removed summary: points to missing summary topic '\{summary.topic_id()}'",
           )
         } else {
-          summaries.push(summary)
+          let mut final_id = original_id
+          if original_id != "" {
+            match summary_seen.get(original_id) {
+              Some(_) => {
+                let replacement = fix_next_unique_id(original_id, summary_taken)
+                fix_push_action(
+                  actions,
+                  "duplicate-summary-id",
+                  sheet_label,
+                  original_id,
+                  "renamed duplicate summary id '\{original_id}' to '\{replacement}'",
+                )
+                final_id = replacement
+                summary_taken.set(replacement, true)
+                summary_seen.set(replacement, true)
+              }
+              None => summary_seen.set(original_id, true)
+            }
+          }
+          if final_id == original_id {
+            summaries.push(summary)
+          } else {
+            summaries.push({ ..summary, id: final_id, })
+          }
         }
     }
   }
   let attached : Array[Topic] = []
   for child in topic.children() {
-    attached.push(fix_topic_walk(child, sheet_label, used_ids, actions))
+    attached.push(
+      fix_topic_walk(child, sheet_label, used_ids, taken_ids, actions),
+    )
   }
   let detached : Array[Topic] = []
   for child in topic.detached() {
-    detached.push(fix_topic_walk(child, sheet_label, used_ids, actions))
+    detached.push(
+      fix_topic_walk(child, sheet_label, used_ids, taken_ids, actions),
+    )
   }
   let summary_children : Array[Topic] = []
   for child in topic.summary_children() {
-    summary_children.push(fix_topic_walk(child, sheet_label, used_ids, actions))
+    summary_children.push(
+      fix_topic_walk(child, sheet_label, used_ids, taken_ids, actions),
+    )
   }
   let next = {
     ..topic,
@@ -329,7 +417,13 @@ pub fn fix_document(document : Document) -> (Document, FixReport) {
   let actions : Array[FixAction] = []
   let fixed_sheets : Array[Sheet] = []
   let used_sheet_ids : Map[String, Bool] = Map([])
+  let taken_sheet_ids : Map[String, Bool] = Map([])
   let sheets = document.sheets()
+  for sheet in sheets {
+    if sheet.id() != "" {
+      taken_sheet_ids.set(sheet.id(), true)
+    }
+  }
   for i = 0; i < sheets.length(); i = i + 1 {
     let sheet = sheets[i]
     let sheet_label = fix_sheet_label(sheet)
@@ -337,7 +431,7 @@ pub fn fix_document(document : Document) -> (Document, FixReport) {
     if sheet_id != "" {
       match used_sheet_ids.get(sheet_id) {
         Some(_) => {
-          let replacement = fix_next_unique_id(sheet_id, used_sheet_ids)
+          let replacement = fix_next_unique_id(sheet_id, taken_sheet_ids)
           fix_push_action(
             actions,
             "duplicate-sheet-id",
@@ -347,19 +441,29 @@ pub fn fix_document(document : Document) -> (Document, FixReport) {
           )
           sheet_id = replacement
           used_sheet_ids.set(sheet_id, true)
+          taken_sheet_ids.set(sheet_id, true)
         }
         None => used_sheet_ids.set(sheet_id, true)
       }
     }
     let used_topic_ids : Map[String, Bool] = Map([])
+    let taken_topic_ids : Map[String, Bool] = Map([])
+    fix_collect_topic_ids(sheet.root(), taken_topic_ids)
     let fixed_root = fix_topic_walk(
       sheet.root(),
       sheet_label,
       used_topic_ids,
+      taken_topic_ids,
       actions,
     )
     let fixed_rels : Array[Relationship] = []
     let used_rel_ids : Map[String, Bool] = Map([])
+    let taken_rel_ids : Map[String, Bool] = Map([])
+    for rel in sheet.relationships() {
+      if rel.id() != "" {
+        taken_rel_ids.set(rel.id(), true)
+      }
+    }
     for rel in sheet.relationships() {
       let rid = rel.id()
       let end1 = rel.end1_id()
@@ -405,7 +509,7 @@ pub fn fix_document(document : Document) -> (Document, FixReport) {
         if rid != "" {
           match used_rel_ids.get(rid) {
             Some(_) => {
-              let replacement = fix_next_unique_id(rid, used_rel_ids)
+              let replacement = fix_next_unique_id(rid, taken_rel_ids)
               fix_push_action(
                 actions,
                 "duplicate-relationship-id",
@@ -415,6 +519,7 @@ pub fn fix_document(document : Document) -> (Document, FixReport) {
               )
               new_rid = replacement
               used_rel_ids.set(new_rid, true)
+              taken_rel_ids.set(new_rid, true)
               fixed_rels.push(fix_relationship_with_id(rel, new_rid))
             }
             None => {

@@ -147,3 +147,39 @@ test "fix: report json exposes summary counts and actions" {
   assert_true(json_text.contains("\"afterErrors\":0"))
   assert_true(json_text.contains("\"invalid-boundary-range\""))
 }
+
+///|
+test "fix: ids avoid existing suffix ids and repair duplicate boundary/summary ids" {
+  let text =
+    #|[{"id":"s1","title":"One","rootTopic":{"id":"root","title":"Root","notes":{"ops":{"ops":[{"insert":"hi"}]}},"children":{"attached":[{"id":"p","title":"P1"},{"id":"p","title":"P2"},{"id":"p~2","title":"P3"}],"summary":[{"id":"sc","title":"SC"}]},"boundaries":[{"id":"b","title":"B1","range":"(0,2)"},{"id":"b","title":"B2","range":"(0,2)"},{"id":"b~2","title":"B3","range":"(0,2)"}],"summaries":[{"id":"sm","range":"(0,0)","topicId":"sc"},{"id":"sm","range":"(0,0)","topicId":"sc"},{"id":"sm~2","range":"(0,0)","topicId":"sc"}]},"relationships":[{"id":"r","end1Id":"p","end2Id":"root","title":"1"},{"id":"r","end1Id":"p","end2Id":"root","title":"2"},{"id":"r~2","end1Id":"p","end2Id":"root","title":"3"}]},{"id":"s1","title":"Two","rootTopic":{"id":"root2","title":"R2"}},{"id":"s1~2","title":"Three","rootTopic":{"id":"root3","title":"R3"}}]
+  let (fixed, report) = fix_parse(text)
+  assert_eq(report.before_errors(), 5)
+  assert_eq(report.after_errors(), 0)
+  assert_eq(report.applied_count(), 5)
+  for
+    code in [
+      "duplicate-sheet-id", "duplicate-topic-id", "duplicate-relationship-id", "duplicate-boundary-id",
+      "duplicate-summary-id",
+    ] {
+    assert_true(fix_has_action(report, code))
+  }
+  assert_eq(fixed.sheets()[0].id(), "s1")
+  assert_eq(fixed.sheets()[1].id(), "s1~3")
+  assert_eq(fixed.sheets()[2].id(), "s1~2")
+  let root = fixed.sheets()[0].root()
+  assert_eq(root.children()[0].id(), "p")
+  assert_eq(root.children()[1].id(), "p~3")
+  assert_eq(root.children()[2].id(), "p~2")
+  assert_eq(root.boundaries()[0].id(), "b")
+  assert_eq(root.boundaries()[1].id(), "b~3")
+  assert_eq(root.boundaries()[2].id(), "b~2")
+  assert_eq(root.summaries()[0].id(), "sm")
+  assert_eq(root.summaries()[1].id(), "sm~3")
+  assert_eq(root.summaries()[2].id(), "sm~2")
+  let rels = fixed.sheets()[0].relationships()
+  assert_eq(rels[0].id(), "r")
+  assert_eq(rels[1].id(), "r~3")
+  assert_eq(rels[2].id(), "r~2")
+  let json_text = @moon-xmind-codec.to_xmind_json(fixed)
+  assert_true(json_text.contains("\"ops\":{\"ops\":[{\"insert\":\"hi\"}]}"))
+}

@@ -146,3 +146,17 @@ test "markdown rejects unknown @role values" {
     Err(message) => assert_true(message.contains("invalid @role"))
   }
 }
+
+///|
+test "markdown report calls out rich text notes loss precisely" {
+  let text =
+    #|[{"id":"s","title":"S","rootTopic":{"id":"r","title":"R","notes":{"plain":{"content":"hello"},"realHTML":{"content":"<b>hello</b>"}}}}]
+  let document = @moon-xmind-codec.parse_document(text).unwrap()
+  let report = @moon-xmind-codec.to_markdown(document)
+  assert_true(report.markdown().contains("@note: hello"))
+  assert_eq(report.losses().length(), 1)
+  assert_eq(
+    report.losses()[0],
+    "rich text notes (realHTML/html/ops) are not represented; only plain text is exported",
+  )
+}

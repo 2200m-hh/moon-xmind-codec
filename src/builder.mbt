@@ -93,9 +93,27 @@ pub fn Topic::with_id(self : Topic, id : String) -> Topic {
 
 ///|
 /// Return a copy of this topic with plain-text `notes` set (empty clears notes).
+///
+/// Clearing notes must also remove a raw rich-notes payload (`realHTML`,
+/// `html`, `ops`, or a plain object without text); otherwise the writer's
+/// fidelity fallback would keep the old notes because `Topic::notes()` is
+/// `None` for rich-only notes.
 pub fn Topic::with_notes(self : Topic, notes : String) -> Topic {
   let next = { ..self, notes: if notes == "" { None } else { Some(notes) }, }
-  { ..next, raw: rebuild_topic_raw(next), }
+  let raw = rebuild_topic_raw(next)
+  if notes == "" {
+    let cleaned = match raw {
+      @json.Object(_) => {
+        let map = json_object_copy(raw)
+        map.remove("notes")
+        @json.Json::object(map)
+      }
+      _ => raw
+    }
+    { ..next, raw: cleaned, }
+  } else {
+    { ..next, raw, }
+  }
 }
 
 ///|

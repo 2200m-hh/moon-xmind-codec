@@ -3,7 +3,7 @@
 **仓库**：https://github.com/2200m-hh/moon-xmind-codec
 **分支**：`main`
 **代码证据提交**：以 `main` HEAD 为准；本文件随代码同提交更新。
-**快照时间**：2026-12-28
+**快照时间**：2026-12-29
 
 > 原则：每条 README 声明都必须能落到「代码文件 + 测试名 + 命令输出」三者之一；数字由 `scripts/stats.py` 与 `moon test` 输出，不手填。
 
@@ -12,9 +12,9 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 17 个 | `scripts/stats.py` |
-| 原始非测试行 | 6,585 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **5,506** | `scripts/stats.py` |
-| 测试 | **96/96 通过**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
+| 原始非测试行 | 6,793 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **5,703** | `scripts/stats.py` |
+| 测试 | **100/100 通过**（wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
 | 浏览器示例 | `wasm-gc` 演示：10 个内置样本、12 个 wasm 导出、均衡思维导图工作台（折叠/搜索/缩放/边界/关系/详情/画布切换/Lint 面板/一键自动修复）、`.xmind` 与 SVG 导出 | `web/` + `bash scripts/test-web.sh` |
 | 仓库真实/夹具样本 | 5 个（`modern/` 4 + `legacy/` 1） | `fixtures/README.md` |
 | 派生变体 | 15 个 | `fixtures/generated/` |
@@ -36,7 +36,7 @@
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点；Web 详情面板同步显示 |
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship；SVG 树显示 boundary 与 summary |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 7 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`）；`property_test.mbt` 随机完整特性 Markdown 往返 | `markdown` 输出可再导入且完整特性零 diff；全量 96/96 |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 8 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`、富文本 loss）；`property_test.mbt` 随机完整特性 Markdown 往返 | `markdown` 输出可再导入且完整特性零 diff；全量 100/100 |
 | Markdown 完整往返与丢失报告 | `src/markdown.mbt`（`@role: summary` / `@role: detached`、`encode_markdown_note` / `decode_markdown_note`、`json_has_unknown_markdown_fields`） | `markdown_test.mbt` 7 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝）；`property_test.mbt` 随机完整特性文档 Markdown 往返（含 summary/detached/多行备注）零 diff、无 loss；1500 层拒绝 / 512 层接受 | `modern-relations` 无 `# LOSS:`，summary 子主题以 `@role: summary` 导出并原样导入；未知 JSON 字段（样式/主题等）仍以 `# LOSS:` 披露 |
 | Markdown 导入深嵌套前置拦截 | `src/markdown.mbt::from_markdown` | `property_test.mbt::regression: deeply nested Markdown is rejected before recursion` / `::regression: exactly 512 Markdown levels is accepted on every backend` / `::regression: over-deep nested JSON content is rejected cleanly` | 返回 `topic nesting depth exceeds limit 512`，不触发栈溢出 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt` 10 条（新增/删除/备注/关系基础、子主题/画布/关系顺序、边界 title 与 summary topicId、未知 raw 字段（含 theme/style）、富文本备注 payload、marker 属性、结构化 `entries()`/JSON）；`property_test.mbt::property: serialization differences are always reported by diff`；`scripts/test_export_cli.py` 第 9 节 | `diff: 5 change(s)`；`+` / `-` / `~` 输出兼容；`diff --json` 输出 `{identical,count,changes:[...]}`，退出码 0/1；顺序与富文本变化均被检出 |

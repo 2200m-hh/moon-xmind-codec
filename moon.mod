@@ -1,6 +1,6 @@
 name = "2200m-hh/moon-xmind-codec"
 
-version = "0.5.0"
+version = "0.6.0"
 
 source = "src"
 

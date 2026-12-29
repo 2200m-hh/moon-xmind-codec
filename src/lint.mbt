@@ -392,9 +392,25 @@ fn lint_topic_walk(
     }
   }
   let children_len = topic.children().length()
+  let boundary_ids : Map[String, Bool] = Map([])
   for boundary in topic.boundaries() {
     let bid = boundary.id()
     let bname = if bid == "" { "（无 id）" } else { bid }
+    if bid != "" {
+      match boundary_ids.get(bid) {
+        Some(_) =>
+          lint_push(
+            issues,
+            Error,
+            "duplicate-boundary-id",
+            sheet_label,
+            id,
+            path,
+            "duplicate boundary id '\{bid}'",
+          )
+        None => boundary_ids.set(bid, true)
+      }
+    }
     match
       lint_range_failure(boundary.range(), children_len, "boundary '\{bname}'") {
       Some(message) =>
@@ -417,9 +433,25 @@ fn lint_topic_walk(
         summary_child_ids.set(child.id(), true)
       }
     }
+    let summary_ids : Map[String, Bool] = Map([])
     for summary in topic.summaries() {
       let sid = summary.id()
       let sname = if sid == "" { "（无 id）" } else { sid }
+      if sid != "" {
+        match summary_ids.get(sid) {
+          Some(_) =>
+            lint_push(
+              issues,
+              Error,
+              "duplicate-summary-id",
+              sheet_label,
+              id,
+              path,
+              "duplicate summary id '\{sid}'",
+            )
+          None => summary_ids.set(sid, true)
+        }
+      }
       match
         lint_range_failure(summary.range(), children_len, "summary '\{sname}'") {
         Some(message) =>

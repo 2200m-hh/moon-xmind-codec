@@ -201,7 +201,12 @@ fn topic_to_content_value(
   match topic.notes() {
     Some(text) if text != "" =>
       map.set("notes", preserved_notes_json(map.get("notes"), text))
-    _ => map.remove("notes")
+    _ =>
+      match map.get("notes") {
+        Some(@json.Object(_)) => ()
+        Some(_) => map.remove("notes")
+        None => ()
+      }
   }
   match topic.href() {
     Some(href) if href != "" => map.set("href", @json.Json::string(href))
