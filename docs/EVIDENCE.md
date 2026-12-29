@@ -37,16 +37,16 @@
 | 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href` | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship；SVG 树显示 boundary 与 summary |
 | Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 9 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`、富文本 loss、元数据特殊字符转义）；`property_test.mbt` 随机完整特性 Markdown 往返 | `markdown` 输出可再导入且完整特性零 diff；全量 101/101 |
-| Markdown 完整往返与丢失报告 | `src/markdown.mbt`（`@role: summary` / `@role: detached`、`encode_markdown_note` / `decode_markdown_note`、`json_has_unknown_markdown_fields`） | `markdown_test.mbt` 7 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝）；`property_test.mbt` 随机完整特性文档 Markdown 往返（含 summary/detached/多行备注）零 diff、无 loss；1500 层拒绝 / 512 层接受 | `modern-relations` 无 `# LOSS:`，summary 子主题以 `@role: summary` 导出并原样导入；未知 JSON 字段（样式/主题等）仍以 `# LOSS:` 披露 |
+| Markdown 完整往返与丢失报告 | `src/markdown.mbt`（`@role: summary` / `@role: detached`、`encode_markdown_note` / `decode_markdown_note`、`json_has_unknown_markdown_fields`） | `markdown_test.mbt` 9 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注、非法 `@role` 拒绝、元数据特殊字符转义）；`property_test.mbt` 随机完整特性文档 Markdown 往返（含 summary/detached/多行备注）零 diff、无 loss；1500 层拒绝 / 512 层接受 | `modern-relations` 无 `# LOSS:`，summary 子主题以 `@role: summary` 导出并原样导入；未知 JSON 字段（样式/主题等）仍以 `# LOSS:` 披露 |
 | Markdown 导入深嵌套前置拦截 | `src/markdown.mbt::from_markdown` | `property_test.mbt::regression: deeply nested Markdown is rejected before recursion` / `::regression: exactly 512 Markdown levels is accepted on every backend` / `::regression: over-deep nested JSON content is rejected cleanly` | 返回 `topic nesting depth exceeds limit 512`，不触发栈溢出 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt` 10 条（新增/删除/备注/关系基础、子主题/画布/关系顺序、边界 title 与 summary topicId、未知 raw 字段（含 theme/style）、富文本备注 payload、marker 属性、结构化 `entries()`/JSON）；`property_test.mbt::property: serialization differences are always reported by diff`；`scripts/test_export_cli.py` 第 9 节 | `diff: 5 change(s)`；`+` / `-` / `~` 输出兼容；`diff --json` 输出 `{identical,count,changes:[...]}`，退出码 0/1；顺序与富文本变化均被检出 |
 | 未知 JSON 字段保留 | `src/model.mbt`（`raw`） | `model_test.mbt::unknown fields survive serialization`；`write_test.mbt::unknown JSON fields and styles survive write and edits take effect` | canonical digest 与原始 content 相同；写回后未知字段/样式仍在 |
 | 规范化 JSON 与独立参考一致 | `src/canonical.mbt` | `canonical_test.mbt`（键序/数字/重复键/非法 JSON/Unicode，10 条） | 4 个现代样本与 Python 参考逐字节一致 |
-| 原生 `.xmind` 写回 API 与资源保留 | `src/write.mbt::to_xmind_json` / `to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`（core `compress/flate` DEFLATE + CRC-32，核心 3 成员 + 保留资源成员） | `write_test.mbt` 12 条（现代往返字节固定点、旧版转换、Markdown 构造、未知字段保留、缺 id 确定性生成、干净错误、Builder 不可变性、`resource members survive conversion and preserving edits`、富文本备注在标题编辑/`with_notes`/`fix`/外语音料 export 下的保真、marker 重排与删除属性保真）；`property_test.mbt` 随机 Builder 文档 6 seed × 6 轮往返零 diff；`scripts/test_export_cli.py` 第 7 节校验 `resources/` / `Thumbnails/` / `attachments/` 与 manifest | `write_test` 全过；真实应用包导出为 4 成员（3 核心 + `Thumbnails/thumbnail.png`，剔除 `content.xml`）；`python3 scripts/test_export_cli.py` 用 Python `zipfile` 独立校验 CRC/解压、资源保留与 `diff: identical` |
-| 语义 Linter（结构合法之外的语义错误） | `src/lint.mbt::lint_document` / `lint_bytes` / `lint_json`、`src/report.mbt`、`src/cmd/main.mbt::run_lint`、`src/cli_args.mbt` | `lint_test.mbt` 9 条（现有夹具 0 错、重复 sheet/topic/relationship id、悬空/空端点关系、概要目标与范围、边界格式/越界、空标题与重复标签仅 Warning、JSON 字段、`report_json.lint`）；`scripts/test_export_cli.py` 第 8 节 | `lint: FAIL sheets=1 errors=3 warnings=2`（5 条规则，exit 1）；干净样本 `lint: PASS sheets=1 errors=0 warnings=0`（exit 0） |
-| 确定性语义自动修复 `fix` | `src/fix.mbt`、`src/cmd/main.mbt`、`src/cli_args.mbt` | `src/fix_test.mbt` 4 条；`scripts/test_fix_cli.py` 7 节；`scripts/test_export_cli.py` 第 8 节 lint 夹具对照 | `fix: PASS applied=4 errors=3->0 warnings=2->1`；修复后 `lint: PASS sheets=1 errors=0 warnings=1`（仅 `empty-title`）；重复 topic id 后续改名为 `plan~2`、labels 去重、越界 boundary 与悬空 relationship 删除；已修复包再次 `fix` 字节相同；`real-app-fixture.xmind` 修复保留 `Thumbnails/thumbnail.png` 与 manifest |
+| 原生 `.xmind` 写回 API 与资源保留 | `src/write.mbt::to_xmind_json` / `to_xmind_bytes` / `convert_xmind_bytes` / `Document::to_xmind_bytes_preserving` / `markdown_to_xmind_bytes`（core `compress/flate` DEFLATE + CRC-32，核心 3 成员 + 保留资源成员） | `write_test.mbt` 13 条（现代往返字节固定点、旧版转换、Markdown 构造、未知字段保留、缺 id 确定性生成、干净错误、Builder 不可变性、`resource members survive conversion and preserving edits`、富文本备注在标题编辑/`with_notes`/`fix`/外部语料 export 下的保真、marker 重排与删除属性保真）；`property_test.mbt` 随机 Builder 文档 6 seed × 6 轮往返零 diff；`scripts/test_export_cli.py` 第 7 节校验 `resources/` / `Thumbnails/` / `attachments/` 与 manifest | `write_test` 全过；真实应用包导出为 4 成员（3 核心 + `Thumbnails/thumbnail.png`，剔除 `content.xml`）；`python3 scripts/test_export_cli.py` 用 Python `zipfile` 独立校验 CRC/解压、资源保留与 `diff: identical` |
+| 语义 Linter（结构合法之外的语义错误） | `src/lint.mbt::lint_document` / `lint_bytes` / `lint_json`、`src/report.mbt`、`src/cmd/main.mbt::run_lint`、`src/cli_args.mbt` | `lint_test.mbt` 10 条（现有夹具 0 错、重复 sheet/topic/relationship id、同主题重复 boundary/summary id、悬空/空端点关系、概要目标与范围、边界格式/越界、空标题与重复标签仅 Warning、JSON 字段、`report_json.lint`）；`scripts/test_export_cli.py` 第 8 节 | `lint: FAIL sheets=1 errors=3 warnings=2`（5 条规则，exit 1）；干净样本 `lint: PASS sheets=1 errors=0 warnings=0`（exit 0） |
+| 确定性语义自动修复 `fix` | `src/fix.mbt`、`src/cmd/main.mbt`、`src/cli_args.mbt` | `src/fix_test.mbt` 5 条；`scripts/test_fix_cli.py` 7 节；`scripts/test_export_cli.py` 第 8 节 lint 夹具对照 | `fix: PASS applied=4 errors=3->0 warnings=2->1`；修复后 `lint: PASS sheets=1 errors=0 warnings=1`（仅 `empty-title`）；重复 topic id 后续改名为 `plan~2`、labels 去重、越界 boundary 与悬空 relationship 删除；已修复包再次 `fix` 字节相同；`real-app-fixture.xmind` 修复保留 `Thumbnails/thumbnail.png` 与 manifest |
 | 不可变 Builder API | `src/builder.mbt` | `write_test.mbt::builder constructs rich multi-sheet document with zero structural diff`；`::immutability of builder helpers leaves original unchanged` | 构建含 notes/labels/markers/boundary/summary/relationship/detached 的多画布文档并通过写回校验 |
-| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（9 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1158 members=3 sheets=2 topics=15 digest=4c4325ad...6341`；`lint: FAIL sheets=1 errors=3 warnings=2` |
+| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（9 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1160 members=3 sheets=2 topics=15 digest=4c4325ad...6341`；`lint: FAIL sheets=1 errors=3 warnings=2` |
 | 外部真实语料往返 | `fixtures/external-corpus.json`、`scripts/fetch_corpus.py`、`scripts/test_corpus.py` | 18 有效样本 × (check/export/Python zipfile 校验/diff identical/二次导出一致) + 独立的逐主题路径 `notes`/`markers` deep-equal 保真断言 + 1 恶意样本拒绝 | `corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)` |
 | 单包 JSON 检查报告（含主题树、Lint 与干净错误） | `src/report.mbt::report_json`（`tree` 字段由 `report_topic_tree_json` 生成，`lint` 字段由 `LintReport::to_json` 生成） | `report_test.mbt` 8 条（现代/旧版/转义/树含 boundary+summary+relationship/元数据 notes+labels+markers+href/失败树为空/逃逸拒绝/垃圾/指纹不变量）；`lint_test.mbt::lint: report_json embeds lint results` | `report_json(bytes)` 输出合法 JSON；拒绝包 `ok=false`、`tree=[]`、`lint.ok=false` 且不输出 `src/zip_*.mbt` 内部位置 |
 | 浏览器 `wasm-gc` 零外部 import 与导出能力 | `src/cmd/wasm/main.mbt`（`xmind_analyze`、`xmind_export_xmind`、`xmind_export_markdown`、`xmind_fix_xmind`、`xmind_get_export_len/byte`、`xmind_get_error_len/byte` 等 12 个导出） | `scripts/test_web.mjs` wasm-direct 断言（10 样本、有效样本导出往返指纹/树/Markdown 保持 + 字节固定点、真实应用包导出保留缩略图并剔除 `content.xml`、invalid 导出失败干净、Markdown 导出与非法 UTF-8 错误、lint 样本自动修复 4 项→0 Error+1 Warning 且二次修复字节相同） | `WebAssembly.Module.imports` 长度为 0；`wasm-direct: PASS (10 samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)` |
@@ -57,10 +57,10 @@
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 96, passed: 96, failed: 0.
+Total tests: 101, passed: 101, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   4741    3865
+TOTAL   6939    5835
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79...955f66
@@ -77,7 +77,7 @@ diff: 5 change(s)
 exit=1
 
 $ moon run src/cmd --target js -- export fixtures/legacy/demo.xmind /tmp/converted.xmind
-export: PASS format=content.json bytes=1158 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
+export: PASS format=content.json bytes=1160 members=3 sheets=2 topics=15 digest=4c4325ad009d56ecccf756811db870784fccb2c42baf4fca72e00715a9dd6341
 
 $ moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
 lint: FAIL sheets=1 errors=3 warnings=2
@@ -130,6 +130,8 @@ browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + fil
 - run 52211737924（`0b6397d`）：多系统 CI 矩阵 + `web-demo` job 首次全绿（4 个 job：`check (ubuntu-latest)`、`check (macos-latest)`、`check (windows-latest)`、`web-demo (wasm-gc + browser e2e)` 全部 success）。
 - 失败历史：`c5130fe`、`24ba227`、`577b1e2` 三次均在 `Check` 因 runner 未同步 registry 失败；已在 `ci.yml` 增加 `moon update` 修复。
 - 2026-12-28 补强提交（写回 / Builder / fuzz / 外部语料 / Web 主题树与浏览器导出）：本地门禁全部通过后推送 `main`，远端 4 个 job 结果见 GitHub Actions 最新 run。
+
+- 2026-12-29 最终文档收口提交（`b1df663`）：run `52423654331` 整体 **Status Success**（`web-demo (wasm-gc + browser e2e)` 34s；`check` 矩阵 3/3 通过：ubuntu 49s、macOS 1m20s、windows 1m54s）。
 
 ## 6. 不构成证据的内容
 
