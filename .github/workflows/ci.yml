@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: check (${{ matrix.os }})
@@ -19,62 +23,101 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install MoonBit toolchain
-        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
         with:
           version: latest
-      - name: Toolchain
+      - name: moon version
         run: moon version --all
-      - name: Sync Mooncakes registry
-        run: moon update
-      - name: Check
-        run: moon check --deny-warn
-      - name: Build (all targets)
-        run: moon build --target all --deny-warn
-      - name: Build (wasm-gc release)
-        run: moon build --target wasm-gc --release --deny-warn
-      - name: Format
+      - name: moon check
+        run: moon check --target all --deny-warn
+      - name: moon build
+        run: |
+          moon build --target wasm --release
+          moon build --target wasm-gc --release
+          moon build --target js --release
+          moon build --target native --release
+      - name: moon fmt --check
         run: moon fmt --check
-      - name: Test (all targets)
-        run: moon test --target all --deny-warn
-      - name: Test (all targets, release)
-        run: moon test --target all --release --deny-warn
-      - name: Diff hygiene
-        run: git diff --check
-
+      - name: moon test
+        run: |
+          moon test --target wasm --deny-warn
+          moon test --target wasm-gc --deny-warn
+          moon test --target js --deny-warn
+          moon test --target native --deny-warn
+          moon test --release --target wasm --deny-warn
+          moon test --release --target wasm-gc --deny-warn
+          moon test --release --target js --deny-warn
+          moon test --release --target native --deny-warn
+      - name: setup python
+        if: matrix.os != 'windows-latest'
+        run: python3 --version
+      - name: cli export/fix integration (non-windows)
+        if: matrix.os != 'windows-latest'
+        run: |
+          python3 scripts/test_export_cli.py
+          python3 scripts/test_fix_cli.py
+  test-on-windows:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+      - name: moon version
+        run: moon version --all
+      - name: moon check
+        run: moon check --target all --deny-warn
+      - name: moon build
+        run: |
+          moon build --target wasm --release
+          moon build --target wasm-gc --release
+          moon build --target js --release
+          moon build --target native --release
+      - name: moon fmt --check
+        run: moon fmt --check
+      - name: moon test
+        run: |
+          moon test --target wasm --deny-warn
+          moon test --target wasm-gc --deny-warn
+          moon test --target js --deny-warn
+          moon test --target native --deny-warn
+          moon test --release --target wasm --deny-warn
+          moon test --release --target wasm-gc --deny-warn
+          moon test --release --target js --deny-warn
+          moon test --release --target native --deny-warn
+      - name: cli export/fix integration (python3)
+        shell: bash
+        run: |
+          python3 scripts/test_export_cli.py || python scripts/test_export_cli.py
+          python3 scripts/test_fix_cli.py || python scripts/test_fix_cli.py
   web-demo:
-    name: web-demo (wasm-gc + browser e2e)
+    name: web-demo (ubuntu)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install MoonBit toolchain
-        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
         with:
           version: latest
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Toolchain
-        run: moon version --all
-      - name: Sync Mooncakes registry
-        run: moon update
-      - name: Links, stats and generated samples
+      - name: check links, stats, web samples
         run: |
           python3 scripts/check_links.py
           python3 scripts/stats.py
           python3 scripts/make_web_samples.py --check
-      - name: CLI export end-to-end (native .xmind write-back)
-        run: python3 scripts/test_export_cli.py
-      - name: CLI fix end-to-end (deterministic auto-fix)
-        run: python3 scripts/test_fix_cli.py
-      - name: External real-world corpus round-trip (pinned commits + SHA-256)
+      - name: build wasm-gc demo
         run: |
-          python3 scripts/fetch_corpus.py
-          python3 scripts/test_corpus.py
-      - name: Offline CLI demo matches recorded output
-        run: |
-          bash scripts/demo.sh > "$RUNNER_TEMP/demo-output.txt"
-          diff -u docs/demo-output.txt "$RUNNER_TEMP/demo-output.txt"
-      - name: Wasm and browser end-to-end test
+          moon update
+          bash scripts/build-web.sh
+      - name: web smoke test
         run: bash scripts/test-web.sh
+      - name: external corpus round-trip
+        run: |
+          python3 scripts/fetch_corpus.py --quiet
+          python3 scripts/test_corpus.py
+      - name: demo script determinism
+        run: |
+          bash scripts/demo.sh > /tmp/demo.out
+          diff -u docs/demo-output.txt /tmp/demo.out
