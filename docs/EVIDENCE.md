@@ -46,7 +46,7 @@
 | 语义 Linter（结构合法之外的语义错误） | `src/lint.mbt::lint_document` / `lint_bytes` / `lint_json`、`src/report.mbt`、`src/cmd/main.mbt::run_lint`、`src/cli_args.mbt` | `lint_test.mbt` 10 条（现有夹具 0 错、重复 sheet/topic/relationship id、同主题重复 boundary/summary id、悬空/空端点关系、概要目标与范围、边界格式/越界、空标题与重复标签仅 Warning、JSON 字段、`report_json.lint`）；`scripts/test_export_cli.py` 第 8 节 | `lint: FAIL sheets=1 errors=3 warnings=2`（5 条规则，exit 1）；干净样本 `lint: PASS sheets=1 errors=0 warnings=0`（exit 0） |
 | 确定性语义自动修复 `fix` | `src/fix.mbt`、`src/cmd/main.mbt`、`src/cli_args.mbt` | `src/fix_test.mbt` 5 条；`scripts/test_fix_cli.py` 7 节；`scripts/test_export_cli.py` 第 8 节 lint 夹具对照 | `fix: PASS applied=4 errors=3->0 warnings=2->1`；修复后 `lint: PASS sheets=1 errors=0 warnings=1`（仅 `empty-title`）；重复 topic id 后续改名为 `plan~2`、labels 去重、越界 boundary 与悬空 relationship 删除；已修复包再次 `fix` 字节相同；`real-app-fixture.xmind` 修复保留 `Thumbnails/thumbnail.png` 与 manifest |
 | 不可变 Builder API | `src/builder.mbt` | `write_test.mbt::builder constructs rich multi-sheet document with zero structural diff`；`::immutability of builder helpers leaves original unchanged` | 构建含 notes/labels/markers/boundary/summary/relationship/detached 的多画布文档并通过写回校验 |
-| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（10 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff、ZIP 局部头/重叠/同偏移 desync 与 XXE/实体预算安全回归）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1176 members=3 sheets=2 topics=15 digest=74147ce9...4478`；`lint: FAIL sheets=1 errors=3 warnings=2` |
+| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（10 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff、ZIP 局部头/重叠/同偏移 desync 与 XXE/实体预算安全回归）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1177 members=3 sheets=2 topics=15 digest=74147ce9...4478`；`lint: FAIL sheets=1 errors=3 warnings=2` |
 | 外部真实语料往返 | `fixtures/external-corpus.json`、`scripts/fetch_corpus.py`、`scripts/test_corpus.py` | 18 有效样本 × (check/export/Python zipfile 校验/diff identical/二次导出一致) + 独立的逐主题路径 `notes`/`markers` deep-equal 保真断言 + 1 恶意样本拒绝 | `corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)` |
 | 单包 JSON 检查报告（含主题树、Lint 与干净错误） | `src/report.mbt::report_json`（`tree` 字段由 `report_topic_tree_json` 生成，`lint` 字段由 `LintReport::to_json` 生成） | `report_test.mbt` 8 条（现代/旧版/转义/树含 boundary+summary+relationship/元数据 notes+labels+markers+href/失败树为空/逃逸拒绝/垃圾/指纹不变量）；`lint_test.mbt::lint: report_json embeds lint results` | `report_json(bytes)` 输出合法 JSON；拒绝包 `ok=false`、`tree=[]`、`lint.ok=false` 且不输出 `src/zip_*.mbt` 内部位置 |
 | 浏览器 `wasm-gc` 零外部 import 与导出能力 | `src/cmd/wasm/main.mbt`（`xmind_analyze`、`xmind_export_xmind`、`xmind_export_markdown`、`xmind_fix_xmind`、`xmind_get_export_len/byte`、`xmind_get_error_len/byte` 等 12 个导出） | `scripts/test_web.mjs` wasm-direct 断言（10 样本、有效样本导出往返指纹/树/Markdown 保持 + 字节固定点、真实应用包导出保留缩略图并剔除 `content.xml`、invalid 导出失败干净、Markdown 导出与非法 UTF-8 错误、lint 样本自动修复 4 项→0 Error+1 Warning 且二次修复字节相同） | `WebAssembly.Module.imports` 长度为 0；`wasm-direct: PASS (10 samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)` |
@@ -77,7 +77,7 @@ diff: 5 change(s)
 exit=1
 
 $ moon run src/cmd --target js -- export fixtures/legacy/demo.xmind /tmp/converted.xmind
-export: PASS format=content.json bytes=1176 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
+export: PASS format=content.json bytes=1177 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
 
 $ moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
 lint: FAIL sheets=1 errors=3 warnings=2
@@ -261,3 +261,30 @@ browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + fil
   - 全新 `moon new` 外部工程执行 `moon add 2200m-hh/moon-xmind-codec@0.7.3`（日志显示 `Downloading 2200m-hh/moon-xmind-codec@0.7.3`，`moon.mod` 写入 `"2200m-hh/moon-xmind-codec@0.7.3"`），在测试目标中放入 README `build_roundtrip()` 原文及 0.7.3 旧版 `structureClass`/`width`/`realHTML` 往返断言，`moon test --target all --deny-warn` 四后端 **2/2 通过**。
   - `python3 scripts/benchmark.py` 复跑：2k / 4k / 8k / 16k 主题 fingerprint 分别约 19.4 / 36.4 / 70.9 / 141.5 ms，export 约 57.1 / 113.3 / 218.9 / 444.0 ms（8 倍规模对应约 7.3 倍 / 7.8 倍耗时，保持线性增长）。
   - 推送前全仓文档口径扫尾：修正根 `README.md`「已验证事实」残留的旧导出字节数 `1,177`（改为 `1,176` 并注明 metadata 版本号原因）、`test_export_cli.py` 节数描述由 `9 节` 改为 `10 节`（补第 10 节说明），并修正 `docs/DEMO.md` 演示表预期输出 `bytes=1177` 为 `bytes=1176`；`python3 scripts/check_links.py` 与 `git diff --check` 均通过。
+
+### Round 11 跨后端字节一致性门禁与官方源码级边界核查（`0.7.4`，2026-12-29）
+
+1. **三后端导出字节一致性永久门禁（`scripts/test_cross_backend.py`）**
+   - 动因：排查中发现本地 `web/xmind-codec.wasm` 若是版本号升级前构建的旧文件，会出现导出 `metadata.json` 版本号与当前源码不一致的假差异（实为旧构建缓存，非代码分歧）。因此门禁第一步强制 `moon build --target js,native --release --deny-warn` 与 `bash scripts/build-web.sh` 全量重构建。
+   - 校验内容：对所有 `fixtures/{modern,legacy,generated,invalid}/*.xmind` 及已下载的 `fixtures/corpus/*.xmind` 逐包执行 `js` release CLI `export`、`native` release CLI `export` 与 Node 直跑 `wasm-gc` `xmind_export_xmind`（同时断言 `WebAssembly.Module.imports` 为空）。
+     - 有效包：`js` / `native` / `wasm-gc` 导出文件**逐字节完全相等**；三端 `metadata.json` 的 `creator.version` 均等于 `moon.mod` 的 `version`（防旧构建假一致）；`native` 二次导出为字节固定点。
+     - 无效包：三个后端**全部非零拒绝**（`js`/`native` stderr 为空）。
+     - 防抽样/防空转下限：有外部语料时要求有效包数 `>= 30` 且无效包数 `>= 1`。
+   - 本地实测输出：`cross-backend: PASS (38 valid packages byte-identical across js/native/wasm-gc, metadata version=0.7.4, 9 invalid rejected on all 3, native fixed point verified)`。
+   - 已接入 `scripts/verify.sh` 与 `.github/workflows/ci.yml` `web-demo` job（在语料下载后自动运行）。
+2. **官方源码核查 `<control-points>` 不投影依据（替换原“缺样本”模糊说法）**
+   - 旧版 `<control-point>` 属性为 `index`/`amount`/`angle`。核查 `xmindltd/xmind-model`（官方模型库）固定 commit：
+     - `src/models/relationship.ts`（固定 commit 链接见 `docs/COMPATIBILITY.md`）源码注释明确写 `// control point type has two patten { x: number, y: number } or { amount: number, angle: number } // we only us the first patten now`，`getControlPoint0()`/`changeControlPoints(points: [Point, Point])` 使用 `{x,y}`。
+     - `test/models/relationship.test.js` 真实测试数据 `controlPoints` 为 `"0": {"x": 0.3, "y": 0.2617993877991494}` 与像素坐标 `{"x": -42.55062372191395, "y": -287.12599854649284}`。
+     - 官方 JSON Schema `schemas/relationship.json` 却仍定义 `"0"`/`"1"` 为 `angle`+`amount`，与自身 TS 实现及测试不一致。
+   - 同时确认本地 138 个 `.xmind` 中 `content.json` 含 `controlPoints` 或存在 `styles.json` 的样本均为 **0** 个；用 GitHub 代码搜索 `"controlPoints" filename:content.json` 全站也仅命中 1 个无关文档文件。
+   - 结论：旧版极坐标 `(amount, angle)` 到现代像素偏移 `{x, y}` 需要端点几何位置参与换算，不是字段改名；在官方自身 Schema 与实现冲突且无真实转换对照下，继续如实标注不投影，不伪造形状。
+3. **版本号升级 `0.7.4` 实测值**
+   - `demo.xmind` 导出 `bytes=1177`（`0.7.3` 为 `1176`，`0.7.4` 的 `"version":"0.7.4"` 在 `metadata.json` 中压缩结果恰好回到 `1177`；`content.json` 内容与 digest `74147ce9...4478` 不变）。已重新生成 `docs/demo-output.txt`。
+   - `wasm-opt -Oz` 后 `web/xmind-codec.wasm` 实测仍为 **268,437 B**（与 `0.7.3` 完全相同）。
+   - 公开 API 不变：`pub` 仍为 179 个（本轮无 `src/` 逻辑改动，仅版本字符串更新与脚本/CI/文档新增）。
+4. **`0.7.4` mooncakes 发布与外部消费者实测（均已实际执行）**
+   - `moon publish` 返回 **`Server status: 200 OK`**（服务端解压 `moon check` 通过）。
+   - 发布包 `_build/publish/2200m-hh-moon-xmind-codec-0.7.4.zip` 干净解压后 `moon update` + `moon test --target all --deny-warn`：wasm / wasm-gc / js / native 四后端 **117/117 全部通过**。
+   - 全新 `moon new` 外部工程 `moon add 2200m-hh/moon-xmind-codec@0.7.4`（日志确认 `Downloading 2200m-hh/moon-xmind-codec@0.7.4`），调用 Builder → `to_xmind_bytes` → `load_document` → `version()`，在 `moon check --target js,native --deny-warn` 无警告下，`moon run`（`js` 与 `native` 后端）均输出 `roundtrip sheets=1 ver=0.7.4`。
+   - `bash scripts/verify.sh`（含新增跨后端门禁）与 `bash scripts/test-web.sh`、`moon test --target all --release --deny-warn`（四后端 117/117）在本地全部通过。远端 CI / Pages 结果以推送后核验为准。
