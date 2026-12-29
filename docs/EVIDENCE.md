@@ -12,9 +12,9 @@
 | 指标 | 值 | 生成方式 |
 |---|---:|---|
 | 非测试源文件 | 17 个 | `scripts/stats.py` |
-| 原始非测试行 | 7,061 | `scripts/stats.py` |
-| 有效非测试源码行（去空行/注释） | **5,934** | `scripts/stats.py` |
-| 测试 | **113/113 通过**（110 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
+| 原始非测试行 | 7,284 | `scripts/stats.py` |
+| 有效非测试源码行（去空行/注释） | **6,128** | `scripts/stats.py` |
+| 测试 | **117/117 通过**（114 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过） | `moon test --target all --deny-warn` |
 | 浏览器示例 | `wasm-gc` 演示：10 个内置样本、12 个 wasm 导出、均衡思维导图工作台（折叠/搜索/缩放/边界/关系/详情/画布切换/Lint 面板/一键自动修复）、`.xmind` 与 SVG 导出 | `web/` + `bash scripts/test-web.sh` |
 | 仓库真实/夹具样本 | 5 个（`modern/` 4 + `legacy/` 1） | `fixtures/README.md` |
 | 派生变体 | 15 个 | `fixtures/generated/` |
@@ -34,9 +34,9 @@
 | 旧版深 XML 不栈溢出 | `src/legacy_xml.mbt`、`src/model.mbt::max_topic_depth` | `archive_test.mbt::legacy XML topic nesting is bounded`；`property_test.mbt::regression: deeply nested Markdown is rejected before recursion` | `legacy topic nesting depth exceeds limit 512`，exit 1 |
 | 流式解压按真实输出预算拦截压缩炸弹、损坏 Deflate 不 panic | `src/archive.mbt::read_member_bytes`（core `compress/flate` `inflate_exact(max_output_bytes)` + CRC-32） | `property_test.mbt` 随机包变异/随机字节 fuzz（2 fixture × 120 轮）；`scripts/test_export_cli.py` 第 5/6 节；300 例破坏性 fuzz 本地实测 | 50 MB 炸弹：`OutputLimitExceeded(limit=16777216, observed=16777226)`，约 140 ms 拦截；损坏流 fuzz 0 崩溃 0 源码位置泄露 |
 | 主题树读取 notes/labels/markers/href | `src/model.mbt` | `model_test.mbt::parse notes labels markers and href` | `metadata.xmind` 的 Payment 节点；Web 详情面板同步显示 |
-| 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href`；`legacy_test.mbt` 4 条（position 映射与写回、非数值/缺字段 position 忽略、缺省 type `<topics>`、callout 投影写回） | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
+| 旧版 XML 结构化解析 | `src/legacy_xml.mbt` | `model_test.mbt::parse legacy content.xml`；`::parse legacy labels notes markers href`；`legacy_test.mbt` 6 条（position 映射与写回、非数值/缺字段 position 忽略、缺省 type `<topics>`、callout 投影写回、`structureClass`/`branch`/`width`/`extensions`/`realHTML` 投影与往返保留、2,000 层 HTML 非递归序列化） | `check: PASS format=content.xml sheets=2 topics=15 relationships=1` |
 | 关系/边界/概要解析 | `src/model.mbt` | `model_test.mbt::parse modern relationships boundaries and summaries` | `modern-relations`：6 topic / 1 relationship；SVG 树显示 boundary 与 summary |
-| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 11 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`、富文本 loss、元数据特殊字符转义、主题/画布多行标题与字面反斜杠无损往返）；`property_test.mbt` 随机完整特性 Markdown 往返（标题池已含多行/回车/反斜杠） | `markdown` 输出可再导入且完整特性零 diff；全量 113/113 |
+| Markdown 往返保持主题与元数据 | `src/markdown.mbt` | `markdown_test.mbt` 11 条（含 summary 子主题、嵌套 detached、多行备注、非法 `@role`、富文本 loss、元数据特殊字符转义、主题/画布多行标题与字面反斜杠无损往返）；`property_test.mbt` 随机完整特性 Markdown 往返（标题池已含多行/回车/反斜杠） | `markdown` 输出可再导入且完整特性零 diff；全量 117/117 |
 | Markdown 完整往返与丢失报告 | `src/markdown.mbt`（`@role: summary` / `@role: detached`、`encode_markdown_note` / `decode_markdown_note`、`json_has_unknown_markdown_fields`） | `markdown_test.mbt` 11 条（含 summary 子主题、根级/嵌套 detached、多行/反斜杠备注与多行标题、非法 `@role` 拒绝、元数据特殊字符转义）；`property_test.mbt` 随机完整特性文档 Markdown 往返（含 summary/detached/多行备注）零 diff、无 loss；1500 层拒绝 / 512 层接受 | `modern-relations` 无 `# LOSS:`，summary 子主题以 `@role: summary` 导出并原样导入；未知 JSON 字段（样式/主题等）仍以 `# LOSS:` 披露 |
 | Markdown 导入深嵌套前置拦截 | `src/markdown.mbt::from_markdown` | `property_test.mbt::regression: deeply nested Markdown is rejected before recursion` / `::regression: exactly 512 Markdown levels is accepted on every backend` / `::regression: over-deep nested JSON content is rejected cleanly` | 返回 `topic nesting depth exceeds limit 512`，不触发栈溢出 |
 | diff 定位新增/删除/字段变化 | `src/diff.mbt` | `diff_test.mbt` 10 条（新增/删除/备注/关系基础、子主题/画布/关系顺序、边界 title 与 summary topicId、未知 raw 字段（含 theme/style）、富文本备注 payload、marker 属性、结构化 `entries()`/JSON）；`property_test.mbt::property: serialization differences are always reported by diff`；`scripts/test_export_cli.py` 第 9 节 | `diff: 5 change(s)`；`+` / `-` / `~` 输出兼容；`diff --json` 输出 `{identical,count,changes:[...]}`，退出码 0/1；顺序与富文本变化均被检出 |
@@ -46,7 +46,7 @@
 | 语义 Linter（结构合法之外的语义错误） | `src/lint.mbt::lint_document` / `lint_bytes` / `lint_json`、`src/report.mbt`、`src/cmd/main.mbt::run_lint`、`src/cli_args.mbt` | `lint_test.mbt` 10 条（现有夹具 0 错、重复 sheet/topic/relationship id、同主题重复 boundary/summary id、悬空/空端点关系、概要目标与范围、边界格式/越界、空标题与重复标签仅 Warning、JSON 字段、`report_json.lint`）；`scripts/test_export_cli.py` 第 8 节 | `lint: FAIL sheets=1 errors=3 warnings=2`（5 条规则，exit 1）；干净样本 `lint: PASS sheets=1 errors=0 warnings=0`（exit 0） |
 | 确定性语义自动修复 `fix` | `src/fix.mbt`、`src/cmd/main.mbt`、`src/cli_args.mbt` | `src/fix_test.mbt` 5 条；`scripts/test_fix_cli.py` 7 节；`scripts/test_export_cli.py` 第 8 节 lint 夹具对照 | `fix: PASS applied=4 errors=3->0 warnings=2->1`；修复后 `lint: PASS sheets=1 errors=0 warnings=1`（仅 `empty-title`）；重复 topic id 后续改名为 `plan~2`、labels 去重、越界 boundary 与悬空 relationship 删除；已修复包再次 `fix` 字节相同；`real-app-fixture.xmind` 修复保留 `Thumbnails/thumbnail.png` 与 manifest |
 | 不可变 Builder API | `src/builder.mbt` | `write_test.mbt::builder constructs rich multi-sheet document with zero structural diff`；`::immutability of builder helpers leaves original unchanged` | 构建含 notes/labels/markers/boundary/summary/relationship/detached 的多画布文档并通过写回校验 |
-| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（9 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1177 members=3 sheets=2 topics=15 digest=74147ce9...4478`；`lint: FAIL sheets=1 errors=3 warnings=2` |
+| CLI `export` / `lint` / `fix` / `diff` | `src/cmd/main.mbt`、`src/cli_args.mbt`、`src/cli_args_test.mbt` | `scripts/test_export_cli.py`（10 节：旧版转换、Markdown 导出、逐字节固定点、损坏文件/炸弹/逃逸错误幂等、资源保留、`lint` 退出码与输出、`diff --json`/`lint --json`、顺序与富文本 diff、ZIP 局部头/重叠/同偏移 desync 与 XXE/实体预算安全回归）；`cli_args_test.mbt` 7 条（含 flag 跳过） | `export: PASS format=content.json bytes=1176 members=3 sheets=2 topics=15 digest=74147ce9...4478`；`lint: FAIL sheets=1 errors=3 warnings=2` |
 | 外部真实语料往返 | `fixtures/external-corpus.json`、`scripts/fetch_corpus.py`、`scripts/test_corpus.py` | 18 有效样本 × (check/export/Python zipfile 校验/diff identical/二次导出一致) + 独立的逐主题路径 `notes`/`markers` deep-equal 保真断言 + 1 恶意样本拒绝 | `corpus: PASS (19 pinned external samples, 18 valid round-tripped zero-diff with Python zipfile validation, 1 rejected cleanly, SHA-256 verified)` |
 | 单包 JSON 检查报告（含主题树、Lint 与干净错误） | `src/report.mbt::report_json`（`tree` 字段由 `report_topic_tree_json` 生成，`lint` 字段由 `LintReport::to_json` 生成） | `report_test.mbt` 8 条（现代/旧版/转义/树含 boundary+summary+relationship/元数据 notes+labels+markers+href/失败树为空/逃逸拒绝/垃圾/指纹不变量）；`lint_test.mbt::lint: report_json embeds lint results` | `report_json(bytes)` 输出合法 JSON；拒绝包 `ok=false`、`tree=[]`、`lint.ok=false` 且不输出 `src/zip_*.mbt` 内部位置 |
 | 浏览器 `wasm-gc` 零外部 import 与导出能力 | `src/cmd/wasm/main.mbt`（`xmind_analyze`、`xmind_export_xmind`、`xmind_export_markdown`、`xmind_fix_xmind`、`xmind_get_export_len/byte`、`xmind_get_error_len/byte` 等 12 个导出） | `scripts/test_web.mjs` wasm-direct 断言（10 样本、有效样本导出往返指纹/树/Markdown 保持 + 字节固定点、真实应用包导出保留缩略图并剔除 `content.xml`、invalid 导出失败干净、Markdown 导出与非法 UTF-8 错误、lint 样本自动修复 4 项→0 Error+1 Warning 且二次修复字节相同） | `WebAssembly.Module.imports` 长度为 0；`wasm-direct: PASS (10 samples + tree report + write-back export + fix export + markdown export + invariance + state isolation + edge cases)` |
@@ -57,10 +57,10 @@
 
 ```text
 $ moon test --target js --deny-warn
-Total tests: 113, passed: 113, failed: 0.
+Total tests: 117, passed: 117, failed: 0.
 
 $ python3 scripts/stats.py
-TOTAL   7061    5934
+TOTAL   7284    6128
 
 $ moon run src/cmd --target js -- inspect fixtures/modern/real-app-fixture.xmind
 path=... format=content.json members=6 sheets=1 topics=6 depth=2 relationships=0 digest=4c1d7c79...955f66
@@ -77,7 +77,7 @@ diff: 5 change(s)
 exit=1
 
 $ moon run src/cmd --target js -- export fixtures/legacy/demo.xmind /tmp/converted.xmind
-export: PASS format=content.json bytes=1177 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
+export: PASS format=content.json bytes=1176 members=3 sheets=2 topics=15 digest=74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478
 
 $ moon run src/cmd --target js -- lint fixtures/generated/modern-lint-issues.xmind
 lint: FAIL sheets=1 errors=3 warnings=2
@@ -203,7 +203,7 @@ browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + fil
 2. **RFC 8785 数字与字符串安全验证闭环（用证据替代“未验证”声明）**
    - 生成 11,979 个 token：全部 10^-324..10^308 数量级幂及 ±1e-7 相对邻域、1e-7/1e-6/1e20/1e21/1e22/1e16/2^53 边界及邻域、`Number.MIN_VALUE`（`5e-324`）、`-0`、以及固定种子随机 IEEE-754 64 位位模式（剔除 NaN/Inf），转成 17 位精度十进制字符串经 `@json.parse(preserve_number_repr=true)` 解析后调 `canonical_json`。
    - 结果：`js` 与 `native` 两个后端输出互相比对 0 差异，对照 V8 `JSON.stringify` **各 11,979/11,979 完全一致**（其中覆盖的次正规数与指数阈值已写成跨后端永久测试 `canonical_test.mbt`）。客观边界：这是大样本差分验证而非对 2^64 位模式的穷举数学证明。
-   - 孤立代理（lone surrogate）探测：`"\uD800"` / `"\uDC00"` 转义在 JS 与 native 均被 `@json.parse` 拒绝（`canonical_digest` 返回 `Err`），不会与真实 U+FFFD 字符（`"\uFFFD"` 正常通过）发生碰撞；代理对 `\uD83D\uDE00` 与字面 `😀` 规范化摘要相等。
+   - 孤立代理（lone surrogate）探测：`"\uD800"` / `"\uDC00"` 转义在 JS 与 native 均被 `@json.parse` 拒绝（`canonical_digest` 返回 `Err`），不会与真实 U+FFFD 字符（`"\uFFFD"` 正常通过）发生碰撞；代理对 `"\uD83D\uDE00"` 与字面 `😀` 规范化摘要相等。
    - 独立参考实现核对：用 Node 单独实现 RFC 8785 序列化（UTF-16 键排序 + `JSON.stringify` 数字/字符串）对仓库全部 12 个含 `content.json` 的现代文件算 SHA-256，与 CLI `fingerprint` 输出 **12/12 完全一致**（验证了本次 `StringBuilder` 改造后输出字节与外部基准严格一致）。
 
 3. **旧版 `content.xml` 三处静默结构丢失修复 + 独立真值核对固化进 CI**
@@ -229,3 +229,35 @@ browser-e2e: PASS (10 buttons + mind-map workbench/lint panel + fix export + fil
 - 发布 tar 包解压到干净临时目录执行 `moon update` 后 `moon test --target all --deny-warn`：wasm / wasm-gc / js / native 四后端 **113/113 全部通过**；统计公开声明 **179 个、`///` 文档注释缺失 0 个（100%）**。
 - 在全新外部工程（`moon new` 生成）中执行 `moon add 2200m-hh/moon-xmind-codec@0.7.2`，`moon.mod` 与拉取的依赖 `moon.mod` 均为 `version = "0.7.2"`；逐字写入 README 的 `build_roundtrip()` 并新增多行 Markdown 标题往返测试，`moon check . --target all --deny-warn` 零警告，`moon test . --target js --deny-warn` 与 `--target native` 均 1/1 通过。
 - 本地 `scripts/test-web.sh`：wasm 经 `wasm-opt -Oz` 后体积 **261,990 B**，`wasm-direct: PASS` 与 `browser-e2e: PASS (10 buttons + ... + zero exceptions)` 全过。
+
+
+### Round 10 安全纵深与旧版字段补齐（`0.7.3`，2026-12-29 本地实测）
+
+1. **ZIP 局部头 vs 中央目录一致性（先发现漏洞再修）**
+   - 修复前实测漏洞：把合法包第一个局部文件头的文件名改成同长 `../evil.json`（或任意 12 字节字符串）而中央目录保持 `content.json` 时，Python `zipfile` 抛 `BadZipFile: File name in directory ... and header ... differ`，我们 `check` 却输出 `check: PASS`（`validate_local_headers` 原只按局部名长跳偏移，从不比对名字）。两个中央条目指向同一局部偏移同样 PASS。
+   - 修复（`src/zip_directory.mbt`、`src/archive.mbt`）：局部头文件名与中央目录逐字比对（`@utf8.decode` 单射保证原始字节相等）；收集每个成员局部区间 `[off, data_start + compressed_size)`（使用中央目录压缩大小，与 CPython 一致）并强制两两不重叠、不与中央目录重叠；中央目录起止偏移用 UInt64 求和防 UInt32 溢出回绕，条目步进 `next > position && next <= cd_end`；`load_bytes` 中重复成员名检查提前到局部头校验之前（保证 `forged-eocd-count.xmind` 仍准确报重复名，不误报局部名）。
+   - 与 Python 对齐且不改语义的项：局部头 csize 偏差、局部 method 与中央 method 不同（中央目录优先）、伪 EOCD 塞 ZIP 注释（双方都因数量不一致拒绝）均经 Python `zipfile` 对照确认。
+2. **2,000 例结构化 ZIP 变异 fuzz（native CLI 实测，固定种子 20261229）**
+   - 10 类变异各 200 例：局部头名字节改写、局部 extra_len 篡改、局部 name_len 篡改、中央 csize 篡改、中央 local_offset 篡改、跨条目 local_offset 重叠、局部 method 篡改、EOCD 计数/大小/偏移篡改、注释中塞假 EOCD、随机截断。
+   - 结果：1,800 例畸形输入 **200/200 全部 exit 1 拒绝**（stdout 为 `check: FAIL <原因>`）；仅 kind 6（只改局部头 method 字段）200 例被接受（中央目录优先语义，与 CPython 一致）。全程 **0 panic、0 stderr 非空、0 `src/` 源码位置泄露**。
+3. **XML 实体与 XXE 实测（底层 `Milky2018/xml` 自带防护，写为永久回归测试）**
+   - 外部实体 `SYSTEM "file:///etc/passwd"` 与 `SYSTEM "http://127.0.0.1:1/secret"`：均 `exit 1` 拒绝（`undefined entity reference`），未读取 `/etc/passwd`、未发起网络访问、无输出文件残留、stderr 为空。
+   - 递归自引用/互引用实体：均 `exit 1` 拒绝（`recursive entity reference`）。
+   - Billion Laughs 指数链：库内有全文档共享 `MAX_ENTITY_EXPANSION_CHARS = 262_144`（256 KiB）预算与 `MAX_ENTITY_EXPANSION_DEPTH = 32`（源码 `.mooncakes/Milky2018/xml/src/dtd.mbt:140-143` 核实）；实测 10 倍 5 层链（约 180 KB）正常导出，10 倍 6 层链（约 1.8 MB，输入 XML 不足 1 KB）以 `entity expansion limit exceeded` 拒绝且 exit 1、无输出残留。已将 XXE 与超预算膨胀固化进 `test_export_cli.py` 第 10 节。
+4. **旧版 XML 剩余字段投影与独立全字段对账（不靠自比 `diff`）**
+   - 新增映射：`structure-class`→`structureClass`、`branch`→`branch`、数值 `<title width>`→`width`（非数值忽略）、`<extensions>`→`extensions`（topic 与 sheet；`provider` + `<content>` 子项 `name`/`content`）、`<notes><html>`→`notes.realHTML.content`（用 `parts` 保留文本/子元素交错顺序，显式栈非递归序列化，属性按字典序排序，标签显式配对如 `<p></p>`，文本转义 `& < >`、属性另转义 `"`；避免 2,000 层嵌套 HTML 栈溢出）。`legacy_xml.mbt` 新辅助函数/枚举均私有，公开 API 仍为 **179 个、`///` 文档注释 179/179（100%）**。
+   - 官方模型依据：`xmind-sdk-js` `src/common/model.ts` 确认 `Topic.structureClass` / `Topic.branch` / `width?: number` / `extensions?: Array<Extension>` 存在，`rootTopic.extensions`（如 `right-number`）在 `xmindparser-zen.xmind` 的 `content.json` 中存在，`notes.realHTML.content` 字符串在 `xmindparser-2026.xmind` 的 `content.json` 中存在（实例：`{"content": "<div>hello</div>"}`）。注：`model.ts` 的 `Notes` TS 接口仍写 `plain`/`html`（段落 spans），滞后于真实 XMind 包实际使用的 `realHTML` 字符串格式，故富文本备注以真实包样本形状为准。
+   - 独立对账（Python `ElementTree` 直读源 XML vs 导出 `content.json`，固化在 `scripts/test_corpus.py`，覆盖 10 个外部旧版包 + 仓库 `fixtures/legacy/*.xmind`）：**11 个纯旧版包 0 差异**，累计核对 `{'topics': 284, 'sheets': 14, 'notes_plain': 18, 'notes_html': 15, 'labels': 5, 'markers': 22, 'relationships': 3, 'positions': 6, 'structure_class': 10, 'branch': 11, 'width': 5, 'extensions': 6, 'boundaries': 1, 'summaries': 2, 'href': 10}`。另将现代 notes/markers 保真快照遍历补上 `callout` 子桶。
+   - 诚实边界：`<relationship><control-points>`（本地 3 个 relationship 中 1 个含此元素，属性为 `amount`/`angle`/`index`）未投影为 `controlPoints`——官方 `model.ts` 的 `ControlPoints` 形状为 `'0': Axis{x,y}, '1': Angle{angle,amount}`，但所有收集到的真实现代 `content.json` 样本中 `controlPoints` 出现 0 次，无真实 JSON 对照，不猜形状。CP437 非 UTF-8 成员名维持干净拒绝（底层 `bobzhang/zip` 同样强制 UTF-8 解码文件名）。
+   - 内置 `fixtures/legacy/demo.xmind` 不含上述新增属性/非空富文本 HTML（实测特征计数均为 0），其 `content.json` 内容与 digest 不变（仍为 `74147ce990c99c44cdf494adb08160441eea5e88dad1b56448d73f9e80e65478`）；导出 ZIP 总字节为 `bytes=1176`（较 `0.7.2` 的 `1177` 少 1 B，原因是 `metadata.json` 内嵌 `"version":"0.7.3"` 替代 `"0.7.2"` 改变了 DEFLATE 压缩字节数，`content.json` 压缩后仍为 719 B）。已重生成 `docs/demo-output.txt` 并通过 `verify.sh` 逐字节比对。
+5. **本地门禁与实测体积（远端 CI / Pages 以推送后核验结果为准）**
+   - `moon test --target all --deny-warn` 四后端 **117/117 通过**（114 `.mbt` + 3 `README.mbt.md` `mbt check`）；新增 4 条原生 `.mbt` 测试四后端均通过。
+   - `bash scripts/test-web.sh`：`wasm-direct: PASS` 与 `browser-e2e: PASS` 全过；`wasm-opt -Oz` 后 `web/xmind-codec.wasm` 实测 **268,437 B**（较 `0.7.2` 的 261,990 B **增加 6,447 B，约 +2.46%**，源于新增旧版映射与非递归 HTML 序列化代码——如实记录体积变大，不虚报变小）。
+   - `scripts/stats.py`：非测试 17 个文件原始 **7,284** 行、有效 **6,128** 行。
+
+- mooncakes 发布与消费者验证（均已实测执行）：
+  - `moon publish` 返回 **`Server status: 200 OK`**，官方打包后自动解压 `moon check` 通过。
+  - 发布包 `_build/publish/2200m-hh-moon-xmind-codec-0.7.3.zip` 解压到干净目录执行 `moon update` 后 `moon test --target all --deny-warn`：wasm / wasm-gc / js / native 四后端 **117/117 全部通过**。
+  - 全新 `moon new` 外部工程执行 `moon add 2200m-hh/moon-xmind-codec@0.7.3`（日志显示 `Downloading 2200m-hh/moon-xmind-codec@0.7.3`，`moon.mod` 写入 `"2200m-hh/moon-xmind-codec@0.7.3"`），在测试目标中放入 README `build_roundtrip()` 原文及 0.7.3 旧版 `structureClass`/`width`/`realHTML` 往返断言，`moon test --target all --deny-warn` 四后端 **2/2 通过**。
+  - `python3 scripts/benchmark.py` 复跑：2k / 4k / 8k / 16k 主题 fingerprint 分别约 19.4 / 36.4 / 70.9 / 141.5 ms，export 约 57.1 / 113.3 / 218.9 / 444.0 ms（8 倍规模对应约 7.3 倍 / 7.8 倍耗时，保持线性增长）。
+  - 推送前全仓文档口径扫尾：修正根 `README.md`「已验证事实」残留的旧导出字节数 `1,177`（改为 `1,176` 并注明 metadata 版本号原因）、`test_export_cli.py` 节数描述由 `9 节` 改为 `10 节`（补第 10 节说明），并修正 `docs/DEMO.md` 演示表预期输出 `bytes=1177` 为 `bytes=1176`；`python3 scripts/check_links.py` 与 `git diff --check` 均通过。
