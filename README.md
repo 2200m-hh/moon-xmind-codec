@@ -87,6 +87,31 @@ moon add 2200m-hh/moon-xmind-codec
 
 > `mooncakes.io` 当前可检索到的发布版本为 `0.7.1`，包含 Linter、资源保留写回、Web 工作台、自动修复 `fix`、Markdown 完整往返与元数据转义、序列化完整性 diff、富文本备注/marker 保真写回与无碰撞 ID 修复；也可按下节从源码构建。
 
+在你的包目录 `moon.pkg` 中声明导入（默认包别名为连字符写法 `@moon-xmind-codec`）：
+
+```moonbit
+import {
+  "2200m-hh/moon-xmind-codec",
+}
+```
+
+随后在 `.mbt` 文件中调用（已在独立外部项目对 mooncakes `0.7.1` 以 `--deny-warn` 实测通过，`js` / `native` 后端均可运行）：
+
+```moonbit
+pub fn build_roundtrip() -> Int raise {
+  let child = @moon-xmind-codec.new_topic("Child", id="c")
+  let root = @moon-xmind-codec.new_topic("Root", id="r").add_child(child)
+  let doc = @moon-xmind-codec.new_document([@moon-xmind-codec.new_sheet("Demo", root, id="s")])
+  let bytes = @moon-xmind-codec.to_xmind_bytes(doc)
+  match @moon-xmind-codec.load_document(bytes) {
+    Ok(back) => back.sheets().length()
+    Err(_) => -1
+  }
+}
+```
+
+> 注意：`to_xmind_bytes` 可能抛出错误（函数签名需标 `raise`），`load_document` 返回 `Result[Document, String]`，需用 `match` 或 `?` 处理。
+
 ### 从源码构建（仓库最新版本）
 
 先安装 MoonBit 工具链（<https://www.moonbitlang.com/download>），要求 **moonc 不低于 `1.0.0-rc3`**（当前在 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218` 下验证；用 `moon version --all` 查看版本）；JS 后端需要 Node.js，浏览器测试需要 Node.js ≥ 22 与 Chrome/Chromium。
@@ -229,7 +254,7 @@ bash scripts/build-web.sh   # moon build --target wasm-gc --release 并生成 we
 bash scripts/test-web.sh    # 需要 Node.js >= 22 与 Chrome/Chromium：跑 wasm 直测 + 无头浏览器端到端测试
 ```
 
-`scripts/test-web.mjs` 覆盖：零外部 import 断言；12 个 wasm 导出存在性；10 个内置样本报告、Lint 状态与主题树断言；每个有效样本的写回导出在 wasm 内重新分析后「指纹 / Markdown / 主题树 / 计数」保持一致且导出为字节固定点；路径逃逸包导出失败且不泄露源码位置；Markdown → `.xmind` 导出与空/非法 UTF-8 错误；鼠标与键盘选择节点、详情字段、画布切换（7→8 节点）、关系列表；均衡布局左右分支、边界框与关系弧线/标签、折叠/展开、搜索高亮/弱化、缩放（放大 / 缩小 / 适应）、Lint 面板逐条断言、SVG 下载内容校验；语义自动修复在 wasm 内验证 4 项修复、0 Error + 1 Warning、字节幂等与干净文档 0 修复；真实应用包导出保留 `Thumbnails/thumbnail.png` 且剔除 `content.xml`；文件选择上传、拖拽拒绝、Lint 面板「自动修复并下载」、`导出当前文档`、`从 Markdown 导出`、`导出 SVG` 与真实应用包导出共 5 条浏览器下载链路（下载文件回读校验）；页面零未捕获异常与零外部请求。
+`scripts/test_web.mjs` 覆盖：零外部 import 断言；12 个 wasm 导出存在性；10 个内置样本报告、Lint 状态与主题树断言；每个有效样本的写回导出在 wasm 内重新分析后「指纹 / Markdown / 主题树 / 计数」保持一致且导出为字节固定点；路径逃逸包导出失败且不泄露源码位置；Markdown → `.xmind` 导出与空/非法 UTF-8 错误；鼠标与键盘选择节点、详情字段、画布切换（7→8 节点）、关系列表；均衡布局左右分支、边界框与关系弧线/标签、折叠/展开、搜索高亮/弱化、缩放（放大 / 缩小 / 适应）、Lint 面板逐条断言、SVG 下载内容校验；语义自动修复在 wasm 内验证 4 项修复、0 Error + 1 Warning、字节幂等与干净文档 0 修复；真实应用包导出保留 `Thumbnails/thumbnail.png` 且剔除 `content.xml`；文件选择上传、拖拽拒绝、Lint 面板「自动修复并下载」、`导出当前文档`、`从 Markdown 导出`、`导出 SVG` 与真实应用包导出共 5 条浏览器下载链路（下载文件回读校验）；页面零未捕获异常与零外部请求。
 
 ## 测试与质量门禁
 
@@ -291,7 +316,7 @@ python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py
 - [兼容矩阵](docs/COMPATIBILITY.md)：样本级支持 / 未支持 / 未验证边界。
 - [证据索引](docs/EVIDENCE.md)：每条声明 → 代码 → 测试 → 命令与实测记录。
 - [AI 使用说明](docs/AI-USAGE.md)：AI 参与范围、本人负责的目标/取舍/质量门，以及出错与修正记录。
-- [三分钟演示](docs/DEMO.md) 与离线输出 [`docs/demo-output.txt`](docs/demo-output.txt)。
+- [四分钟演示](docs/DEMO.md) 与离线输出 [`docs/demo-output.txt`](docs/demo-output.txt)。
 - [样本说明](fixtures/README.md)：仓库夹具来源与许可证、派生变体，以及 [`fixtures/external-corpus.json`](fixtures/external-corpus.json) 固定外部真实语料（commit、SHA-256、许可证）。
 - 浏览器演示：`web/`（`wasm-gc` + 10 个内置样本 + 均衡思维导图工作台 + Lint 面板 + `.xmind` / SVG 导出），测试入口 `scripts/test-web.sh`。
 
