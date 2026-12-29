@@ -1,6 +1,6 @@
 name = "2200m-hh/moon-xmind-codec"
 
-version = "0.7.0"
+version = "0.7.1"
 
 source = "src"
 
@@ -8,7 +8,7 @@ license = "MIT"
 
 description = "A MoonBit codec and deterministic fingerprint toolkit for .xmind files"
 
-readme = "README.md"
+readme = "src/README.mbt.md"
 
 repository = "https://github.com/2200m-hh/moon-xmind-codec"
 

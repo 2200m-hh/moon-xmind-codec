@@ -1,7 +1,7 @@
 ///|
-fn usage_and_exit() -> Unit {
+fn print_usage() -> Unit {
   println(
-    "usage: moon-xmind-codec <inspect|fingerprint|check|markdown|lint> <file.xmind>",
+    "usage: moon-xmind-codec <inspect|fingerprint|check|markdown> <file.xmind>",
   )
   println("       moon-xmind-codec lint [--json] <file.xmind>")
   println("       moon-xmind-codec diff [--json] <left.xmind> <right.xmind>")
@@ -9,6 +9,12 @@ fn usage_and_exit() -> Unit {
     "       moon-xmind-codec export <input.xmind|input.md> <output.xmind>",
   )
   println("       moon-xmind-codec fix <input.xmind> <output.xmind>")
+  println("       moon-xmind-codec --help")
+}
+
+///|
+fn usage_and_exit() -> Unit {
+  print_usage()
   @env.exit(2)
 }
 
@@ -118,6 +124,10 @@ fn run_fix(input_path : String, output_path : String) -> Unit {
 ///|
 fn main {
   let args = @env.args()
+  if args.contains("--help") || args.contains("-h") {
+    print_usage()
+    return
+  }
   let index = @xmind.command_index(args)
   if index < 0 {
     usage_and_exit()
