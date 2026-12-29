@@ -16,9 +16,9 @@ bash scripts/verify.sh
 bash scripts/test-web.sh        # 需要 Node.js >= 22 与 Chrome/Chromium
 ```
 
-- 当前版本：**0.7.2**（旧版 position/callout/缺省 type `<topics>` 保留、Markdown 多行标题转义无损往返、canonical JSON 流式写出消除 O(n²)（16k 主题 CLI fingerprint 端到端约快 22 倍）+ 0.7.1 的可执行 README 示例、wasm-opt 体积优化与 `.moonignore` 发布瘦身 + 0.7.0 的 Markdown 元数据分隔符/反斜杠/换行转义无损往返 + 0.6.0 的富文本-only 备注保留、重复 boundary/summary id 修复、无碰撞 ID 重命名；发布与 CI 记录见 `EVIDENCE.md`）。
-- 当前非测试源码：**17 个文件，5,934 有效行**（原始 7,061 行；去空行/注释，不含 `*_test.mbt`）。
-- 测试：**113/113**（110 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
+- 当前版本：**0.7.3**（在 0.7.2 的旧版 position/callout/缺省 type 补齐、Markdown 多行标题转义与 canonical JSON 流式写出基础上，新增旧版 `structureClass`/`branch`/`width`/`extensions`/`realHTML` 投影与独立 ElementTree 全字段对账、ZIP 局部头名与区间重叠一致性校验、XXE 与实体预算安全回归；完整版本演进与发布记录见 `EVIDENCE.md`）。
+- 当前非测试源码：**17 个文件，6,128 有效行**（原始 7,284 行；去空行/注释，不含 `*_test.mbt`）。
+- 测试：**117/117**（114 条 `.mbt` 测试 + `src/README.mbt.md` 3 个 `mbt check` 块；wasm / wasm-gc / js / native 四后端 debug 与 release 均通过）。
 - 可运行示例：8 个 CLI 子命令（`inspect` / `fingerprint` / `check` / `markdown` / `diff` / `export` / `lint` / `fix`）、`scripts/demo.sh`、`python3 scripts/test_export_cli.py`、`python3 scripts/test_fix_cli.py`、外部语料 `python3 scripts/fetch_corpus.py && python3 scripts/test_corpus.py`、`web/` 的 `wasm-gc` 浏览器演示（在线版：<https://2200m-hh.github.io/moon-xmind-codec/>；10 个内置样本 + 均衡思维导图工作台 + 语义 Lint 面板 + 自动修复并下载 + 折叠/搜索/缩放 + `.xmind` / SVG 下载）。
 - 代码证据提交：以 `main` HEAD 为准；最新 CI 结果见 GitHub Actions 徽章。
 - 早期申报/归档材料（AI 使用说明、申报骨架、Q&A 等）已从 `main` 移出，保存在独立分支 [`contest-materials`](https://github.com/2200m-hh/moon-xmind-codec/tree/contest-materials/docs)，不随产品文档维护。
