@@ -112,3 +112,56 @@ test "canonical string keeps unicode" {
     d, "87ac30b70cbb82a45431de5aba71dca2e5d9daddacdc7b31796c7fea59e7b2b8",
   )
 }
+
+///|
+test "canonical number matches ECMAScript on subnormal and exponent boundaries" {
+  let tokens : Array[String] = [
+    "5e-324", "1.7976931348623157e308", "2.2250738585072014e-308", "1e-7", "1e-6",
+    "0.000001", "1e20", "100000000000000000000", "1e21", "1e+21", "999999999999999999999",
+    "-0", "-0.0", "333333333.33333329", "1E-27", "0.0000001", "4.50", "2e-3", "0.000000000000000000000000001",
+    "9007199254740993", "1000000000000000128",
+  ]
+  let arr : Array[@json.Json] = []
+  for token in tokens {
+    arr.push(@json.parse(token))
+  }
+  let rendered = @moon-xmind-codec.canonical_json(@json.Json::array(arr))
+  assert_eq(
+    rendered, "[5e-324,1.7976931348623157e+308,2.2250738585072014e-308,1e-7,0.000001,0.000001,100000000000000000000,100000000000000000000,1e+21,1e+21,1e+21,0,0,333333333.3333333,1e-27,1e-7,4.5,0.002,1e-27,9007199254740992,1000000000000000100]",
+  )
+}
+
+///|
+test "canonical digest rejects lone surrogate escapes on all backends" {
+  assert_true(@moon-xmind-codec.canonical_digest("[\"\\uD800\"]") is Err(_))
+  assert_true(
+    @moon-xmind-codec.canonical_digest("{\"k\":\"\\uDC00\"}") is Err(_),
+  )
+  // Paired surrogate escape and literal UTF-8 emoji canonicalize identically.
+  let escaped = @moon-xmind-codec.canonical_digest("\"\\uD83D\\uDE00\"").unwrap()
+  let literal = @moon-xmind-codec.canonical_digest("\"😀\"").unwrap()
+  assert_eq(escaped, literal)
+}
+
+///|
+test "canonical streaming writer handles long strings and wide trees" {
+  let chunk = "quote\" slash\\ newline\nctrl\u{01}\t中文🚀\n"
+  let sb = StringBuilder()
+  for i = 0; i < 4000; i = i + 1 {
+    sb.write_string(chunk)
+  }
+  let long_str = sb.to_string()
+  let value = @json.Json::object(
+    Map::from_array([
+      ("z", @json.Json::string(long_str)),
+      ("a", @json.parse("5e-324")),
+    ]),
+  )
+  let canonical1 = @moon-xmind-codec.canonical_json(value)
+  let canonical2 = @moon-xmind-codec.canonical_json(value)
+  assert_eq(canonical1, canonical2)
+  // Canonical output must itself parse back to the exact same string value.
+  let back = @json.parse(canonical1)
+  assert_eq(@moon-xmind-codec.canonical_json(back), canonical1)
+  assert_true(canonical1.has_prefix("{\"a\":5e-324,\"z\":\"quote\\\""))
+}
