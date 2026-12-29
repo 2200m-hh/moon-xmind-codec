@@ -8,6 +8,7 @@ and on-disk files. Uses only Python stdlib; cross-platform paths.
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import struct
@@ -381,7 +382,123 @@ def main() -> int:
         expect(p_lint_clean.returncode == 0, p_lint_clean.stdout)
         expect(json.loads(p_lint_clean.stdout)["ok"] is True, p_lint_clean.stdout)
 
-    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, asset preservation, semantic lint, diff/lint --json, rich-note fidelity, python zipfile)")
+        # 10. ZIP local-header/central-directory desync and XML entity safety
+        # regression cases (all must fail cleanly, never panic or write output).
+        def expect_clean_check_fail(path: Path, needle: str) -> None:
+            p_c = run_cli(["check", str(path)])
+            expect(p_c.returncode == 1, f"{path.name}: expected exit 1, got {p_c.returncode}: {p_c.stdout}")
+            expect(p_c.stdout.startswith("check: FAIL "), f"{path.name}: unexpected stdout: {p_c.stdout!r}")
+            expect(needle in p_c.stdout, f"{path.name}: expected {needle!r} in {p_c.stdout!r}")
+            expect(p_c.stderr == "", f"{path.name}: non-empty stderr: {p_c.stderr!r}")
+            expect("src/" not in p_c.stdout, f"{path.name}: internal location leaked")
+
+        def local_name_span(buf: bytes, member_name: bytes) -> tuple[int, int, int]:
+            with zipfile.ZipFile(io.BytesIO(buf)) as zf:
+                off = zf.getinfo(member_name.decode("utf-8")).header_offset
+            nl = struct.unpack_from("<H", buf, off + 26)[0]
+            xl = struct.unpack_from("<H", buf, off + 28)[0]
+            return off, nl, off + 30 + nl + xl
+
+        sec_base = tmp / "sec-base.xmind"
+        with zipfile.ZipFile(sec_base, "w", compression=zipfile.ZIP_STORED) as zf:
+            zf.writestr("content.json", json.dumps([{
+                "id": "s", "title": "S", "rootTopic": {"id": "r", "title": "R"}
+            }]).encode("utf-8"))
+            zf.writestr("manifest.json", b"{}")
+            zf.writestr("extra-utf8-café-中文.txt", b"extra-bytes")
+        p_utf8_extra = run_cli(["check", str(sec_base)])
+        expect(p_utf8_extra.returncode == 0, f"valid UTF-8 non-ASCII extra member must pass: {p_utf8_extra.stdout}")
+        expect(p_utf8_extra.stdout.startswith("check: PASS format=content.json"), p_utf8_extra.stdout)
+
+        raw_base = sec_base.read_bytes()
+        content_name = b"content.json"
+        assert len(content_name) == 12
+        evil_local_name = b"../evil.json"
+        assert len(evil_local_name) == 12
+
+        # (a) Local header name differs from central directory (../ traversal hidden locally).
+        b1 = bytearray(raw_base)
+        l_off, l_nl, _ = local_name_span(b1, content_name)
+        b1[l_off + 30:l_off + 30 + l_nl] = evil_local_name
+        p1 = tmp / "local-name-mismatch.xmind"
+        p1.write_bytes(b1)
+        expect_clean_check_fail(p1, "Local header file name mismatch")
+
+        # (b) Two central entries' local data ranges overlap (enlarge central csize of entry 1).
+        b2 = bytearray(raw_base)
+        with zipfile.ZipFile(io.BytesIO(bytes(b2))) as zf:
+            info_c = zf.getinfo("content.json")
+            info_m = zf.getinfo("manifest.json")
+            off_c, off_m = info_c.header_offset, info_m.header_offset
+        cd1 = b2.find(b"PK\x01\x02")
+        cd2 = b2.find(b"PK\x01\x02", cd1 + 4)
+        cd_c = cd1 if struct.unpack_from("<I", b2, cd1 + 42)[0] == off_c else cd2
+        _, _, data_start_c = local_name_span(b2, content_name)
+        new_csize = off_m - data_start_c + 32
+        struct.pack_into("<I", b2, cd_c + 20, new_csize)
+        p2 = tmp / "overlapping-ranges.xmind"
+        p2.write_bytes(b2)
+        expect_clean_check_fail(p2, "Overlapping local member ranges")
+
+        # (c) Two central entries point to the same local header offset.
+        b3 = bytearray(raw_base)
+        with zipfile.ZipFile(io.BytesIO(bytes(b3))) as zf:
+            off_c = zf.getinfo("content.json").header_offset
+            off_m = zf.getinfo("manifest.json").header_offset
+        cd1 = b3.find(b"PK\x01\x02")
+        cd2 = b3.find(b"PK\x01\x02", cd1 + 4)
+        cd_m = cd1 if struct.unpack_from("<I", b3, cd1 + 42)[0] == off_m else cd2
+        struct.pack_into("<I", b3, cd_m + 42, off_c)
+        p3 = tmp / "aliased-local-offset.xmind"
+        p3.write_bytes(b3)
+        p3_res = run_cli(["check", str(p3)])
+        expect(p3_res.returncode == 1 and p3_res.stdout.startswith("check: FAIL "), f"aliased offset not rejected: {p3_res.stdout!r}")
+        expect(p3_res.stderr == "", f"aliased offset wrote stderr: {p3_res.stderr!r}")
+
+        # (d) XML external entities (XXE local file / network SSRF) are never resolved.
+        for label, sysid, forbidden in [
+            ("xxe-file", "file:///etc/passwd", "root:"),
+            ("xxe-http", "http://127.0.0.1:1/secret", "error opening"),
+        ]:
+            xml = (
+                '<?xml version="1.0"?><!DOCTYPE xmap-content [<!ENTITY xxe SYSTEM "'
+                + sysid
+                + '">]><xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0">'
+                '<sheet id="s"><topic id="r"><title>&xxe;</title></topic></sheet></xmap-content>'
+            )
+            src_x = tmp / f"{label}.xmind"
+            out_x = tmp / f"{label}-out.xmind"
+            with zipfile.ZipFile(src_x, "w") as zf:
+                zf.writestr("content.xml", xml.encode("utf-8"))
+            p_xxe = run_cli(["export", str(src_x), str(out_x)])
+            expect(p_xxe.returncode == 1, f"{label}: XXE not rejected: {p_xxe.stdout}")
+            expect(p_xxe.stderr == "", f"{label}: stderr non-empty: {p_xxe.stderr!r}")
+            expect(not out_x.exists(), f"{label}: partial output file left behind")
+            expect(forbidden not in p_xxe.stdout, f"{label}: forbidden content in stdout")
+
+        # (e) Billion-laughs entity chain is stopped by the bounded expansion budget
+        # (Milky2018/xml: 262,144 chars document-wide, depth <= 32).
+        decls = ['<!ENTITY e1 "0123456789abcdefgh">']
+        for n in range(2, 7):
+            prev = f"&e{n - 1};"
+            decls.append(f'<!ENTITY e{n} "' + prev * 10 + '">')
+        bomb_xml = (
+            '<?xml version="1.0"?><!DOCTYPE r [' + "".join(decls) + '>'
+            '<xmap-content xmlns="urn:xmind:xmap:xmlns:content:2.0">'
+            '<sheet id="s"><topic id="r"><title>&e6;</title></topic></sheet></xmap-content>'
+        )
+        assert len(bomb_xml) < 1024
+        bomb_src = tmp / "billion-laughs.xmind"
+        bomb_out = tmp / "billion-laughs-out.xmind"
+        with zipfile.ZipFile(bomb_src, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content.xml", bomb_xml.encode("utf-8"))
+        p_bomb = run_cli(["export", str(bomb_src), str(bomb_out)])
+        expect(p_bomb.returncode == 1, f"billion laughs not rejected: {p_bomb.stdout}")
+        expect("entity expansion limit exceeded" in p_bomb.stdout, p_bomb.stdout)
+        expect(p_bomb.stderr == "", f"billion laughs stderr: {p_bomb.stderr!r}")
+        expect(not bomb_out.exists(), "billion laughs partial output left behind")
+
+    print("export-cli: PASS (legacy->modern, markdown loop, unknown fields, deterministic bytes, error codes, corrupt deflate, deflate bomb, asset preservation, semantic lint, diff/lint --json, rich-note fidelity, python zipfile, zip desync/XXE/entity-budget hardening)")
     return 0
 
 
