@@ -89,7 +89,8 @@ fn prop_ranges() -> Array[String] {
 fn prop_topic_titles() -> Array[String] {
   [
     "alpha", "Beta-2", "项目计划", "节点 🚀", "Q&A notes", "phase (1)", "50% done",
-    "设计/评审", "misc",
+    "设计/评审", "misc", "line1\nline2", "carriage\r\nreturn", "back\\n literal",
+    "trailing \\", "pipe | stays", " leading space", "# hash prefix", "emoji\n🚀",
   ]
 }
 
@@ -180,7 +181,7 @@ fn prop_gen_sheet(
     )
   }
   let sheet_titles : Array[String] = [
-    "主画布", "Second Sheet", "Roadmap 2027",
+    "主画布", "Second Sheet", "Roadmap 2027", "Plan\n2027", "Back\\slash", "Design | roadmap",
   ]
   let mut sheet = @moon-xmind-codec.new_sheet(
     prop_pick(rng, sheet_titles),

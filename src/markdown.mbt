@@ -102,6 +102,60 @@ fn encode_markdown_field(text : String) -> String {
 }
 
 ///|
+fn decode_markdown_title(text : String) -> String {
+  let chars : Array[Char] = []
+  for ch in text {
+    chars.push(ch)
+  }
+  let sb = StringBuilder()
+  let mut i = 0
+  while i < chars.length() {
+    if chars[i] == '\\' && i + 1 < chars.length() {
+      match chars[i + 1] {
+        'n' => {
+          sb.write_char('\n')
+          i = i + 2
+        }
+        'r' => {
+          sb.write_char('\r')
+          i = i + 2
+        }
+        '\\' => {
+          sb.write_char('\\')
+          i = i + 2
+        }
+        _ => {
+          sb.write_char('\\')
+          sb.write_char(chars[i + 1])
+          i = i + 2
+        }
+      }
+    } else {
+      sb.write_char(chars[i])
+      i = i + 1
+    }
+  }
+  sb.to_string()
+}
+
+///|
+// Outline (`- `) and sheet (`# `) titles are whole remainder-of-line fields (not
+// `|`-delimited), so only backslash and CR/LF are escaped. Plain titles without
+// backslashes or line breaks serialize byte-identically to before.
+fn encode_markdown_title(text : String) -> String {
+  let sb = StringBuilder()
+  for ch in text {
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      _ => sb.write_char(ch)
+    }
+  }
+  sb.to_string()
+}
+
+///|
 fn decode_markdown_field(text : String) -> String {
   let chars : Array[Char] = []
   for ch in text {
@@ -231,7 +285,10 @@ fn topic_to_markdown(
   losses : Array[String],
   role : String,
 ) -> String {
-  let mut out = indent_text(depth) + "- " + topic.title() + "\n"
+  let mut out = indent_text(depth) +
+    "- " +
+    encode_markdown_title(topic.title()) +
+    "\n"
   if topic.id() != "" {
     out = append_metadata(out, depth + 1, "@id: " + topic.id())
   }
@@ -428,7 +485,7 @@ pub fn to_markdown(document : Document) -> MarkdownReport {
   }
   let mut out = ""
   for sheet in document.sheets() {
-    out = out + "# " + sheet.title() + "\n"
+    out = out + "# " + encode_markdown_title(sheet.title()) + "\n"
     if sheet.id() != "" {
       out = append_metadata(out, 0, "@id: " + sheet.id())
     }
@@ -657,7 +714,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       }
       current_sheet = Some({
         id: "",
-        title: content[2:].to_owned(),
+        title: decode_markdown_title(content[2:].to_owned()),
         relationships: [],
         root_holder: [],
         detached: [],
@@ -690,7 +747,7 @@ pub fn from_markdown(markdown : String) -> Result[Document, String] {
       let topic : MdTopic = {
         id: "",
         role: "",
-        title: content[2:].to_owned(),
+        title: decode_markdown_title(content[2:].to_owned()),
         labels: [],
         markers: [],
         href: None,

@@ -238,3 +238,65 @@ test "markdown roundtrip escapes metadata delimiters backslashes and newlines" {
   assert_eq(summary.topic_id(), "sum|child")
   assert_eq(@moon-xmind-codec.to_markdown(imported).markdown(), md)
 }
+
+///|
+test "markdown multi-line and backslash titles round-trip losslessly" {
+  let child = @moon-xmind-codec.new_topic(
+    "第一行\n第二行 \\n 是字面量，反斜杠 \\ 和 | 竖线",
+    id="c1",
+  )
+  let detached = @moon-xmind-codec.new_topic(
+    "浮动\r\n主题\n第二行 # 井号",
+    id="d1",
+  )
+  let root = @moon-xmind-codec.new_topic(
+      "根主题\n第一行结尾 \\",
+      id="root",
+    )
+    .add_child(child)
+    .add_detached(detached)
+  let doc = @moon-xmind-codec.new_document([
+    @moon-xmind-codec.new_sheet(
+      "画布\n标题 \\ 路径 | C:\\work",
+      root,
+      id="sheet-1",
+    ),
+  ])
+  let report = @moon-xmind-codec.to_markdown(doc)
+  assert_eq(report.losses().length(), 0)
+  let md = report.markdown()
+  // Exactly 3 outline bullet lines (root, child, root-detached): embedded newlines never spill.
+  let bullet_lines = md
+    .split("\n")
+    .filter(fn(line) { line.trim_start(chars=" ").has_prefix("- ") })
+    .count()
+  assert_eq(bullet_lines, 3)
+  let imported = @moon-xmind-codec.from_markdown(md).unwrap()
+  assert_eq(imported.sheets()[0].title(), "画布\n标题 \\ 路径 | C:\\work")
+  assert_eq(
+    imported.sheets()[0].root().title(),
+    "根主题\n第一行结尾 \\",
+  )
+  assert_eq(imported.sheets()[0].root().children()[0].title(), child.title())
+  assert_eq(imported.sheets()[0].root().detached()[0].title(), detached.title())
+  assert_eq(@moon-xmind-codec.diff_documents(doc, imported).count(), 0)
+  assert_eq(@moon-xmind-codec.to_markdown(imported).markdown(), md)
+  let bytes = @moon-xmind-codec.markdown_to_xmind_bytes(md).unwrap()
+  let reloaded = @moon-xmind-codec.load_document(bytes).unwrap()
+  assert_eq(reloaded.sheets()[0].root().children()[0].title(), child.title())
+}
+
+///|
+test "markdown plain titles remain byte-identical without escapes" {
+  let doc = @moon-xmind-codec.new_document([
+    @moon-xmind-codec.new_sheet(
+      "Roadmap 2027",
+      @moon-xmind-codec.new_topic("Step 1 | design (v2)", id="p1"),
+      id="s1",
+    ),
+  ])
+  assert_eq(
+    @moon-xmind-codec.to_markdown(doc).markdown(),
+    "# Roadmap 2027\n@id: s1\n- Step 1 | design (v2)\n  @id: p1\n",
+  )
+}
