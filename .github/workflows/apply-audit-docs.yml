@@ -19,11 +19,11 @@ jobs:
         run: |
           set -euo pipefail
           trap 'echo "::error::failed at line $LINENO: $BASH_COMMAND"' ERR
-          curl -fsSL "https://aka.doubaocdn.com/s/JrLS25cwfF" -o /tmp/mxc-audit-sync.tar.gz
-          echo "e3623dad202fe851407b9461eac14393ab1c1148776bcfbd10736c07f1410555  /tmp/mxc-audit-sync.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/mxc-audit-sync.tar.gz -C .
+          curl -fsSL "https://aka.doubaocdn.com/s/v80TCCEN1w" -o /tmp/mxc-audit-docs.tar.gz
+          echo "62f3822337eb8c032e91fe7797decf3b6444cf6e8feae0723406b3043a68862c  /tmp/mxc-audit-docs.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/mxc-audit-docs.tar.gz -C .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "docs: sync audit facts and tighten CI/verify"
+          git add README.md docs/DEMO.md docs/EVIDENCE.md scripts/verify.sh
+          git commit -m "docs: sync audit facts and tighten verify"
           git push origin HEAD:main
