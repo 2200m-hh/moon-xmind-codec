@@ -18,6 +18,7 @@ jobs:
       - name: Apply audit sync
         run: |
           set -euo pipefail
+          trap 'echo "::error::failed at line $LINENO: $BASH_COMMAND"' ERR
           curl -fsSL "https://aka.doubaocdn.com/s/JrLS25cwfF" -o /tmp/mxc-audit-sync.tar.gz
           echo "e3623dad202fe851407b9461eac14393ab1c1148776bcfbd10736c07f1410555  /tmp/mxc-audit-sync.tar.gz" | sha256sum -c -
           tar -xzf /tmp/mxc-audit-sync.tar.gz -C .
